@@ -49,5 +49,27 @@ if docker compose logs --since 10m api 2>&1 | grep -qiE 'invalid custom config|c
   exit 1
 fi
 
+# ERPNext (separate compose project, joins the main network as "erpnext").
+if [ -f erpnext.compose.yaml ]; then
+  echo "==> ERPNext"
+  erp=(docker compose -p company-ai-erp -f erpnext.compose.yaml --env-file .env)
+  "${erp[@]}" pull --quiet
+  "${erp[@]}" up -d --remove-orphans
+  echo "==> waiting for ERPNext (first start creates the site, ~3-5 min)"
+  erp_ok=no
+  for _ in $(seq 1 90); do
+    if docker exec company-ai-api node -e "fetch('http://erpnext:8080/api/method/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" 2>/dev/null; then
+      erp_ok=yes; break
+    fi
+    sleep 5
+  done
+  "${erp[@]}" ps --format 'table {{.Name}}\t{{.Status}}'
+  if [ "$erp_ok" != yes ]; then
+    echo "ERROR: ERPNext did not answer /api/method/ping" >&2
+    "${erp[@]}" logs --tail=40 create-site backend >&2
+    exit 1
+  fi
+fi
+
 docker image prune -f >/dev/null
 echo "==> deploy OK"
