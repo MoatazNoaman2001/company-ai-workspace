@@ -54,7 +54,14 @@ if [ -f erpnext.compose.yaml ]; then
   echo "==> ERPNext"
   erp=(docker compose -p company-ai-erp -f erpnext.compose.yaml --env-file .env)
   "${erp[@]}" pull --quiet
+  backend_before=$(docker inspect -f '{{.Id}}' company-ai-erp-backend 2>/dev/null || true)
   "${erp[@]}" up -d --remove-orphans
+  # The frontend's nginx resolves the backend's IP once at start. A recreated backend gets a new IP,
+  # so restart the frontend too, or every request answers 502.
+  if [ "$(docker inspect -f '{{.Id}}' company-ai-erp-backend 2>/dev/null || true)" != "$backend_before" ]; then
+    echo "==> ERPNext backend recreated, restarting frontend"
+    "${erp[@]}" restart frontend
+  fi
   echo "==> waiting for ERPNext (first start creates the site, ~3-5 min)"
   erp_ok=no
   for _ in $(seq 1 90); do
