@@ -33,7 +33,7 @@ Status key: **Built-in** = use LibreChat as is. **Partial** = LibreChat covers p
 | FR-15 File retention | Built-in, Verify | `FILE_RETENTION_SWEEP_INTERVAL_MS` exists; find the matching retention period key |
 | FR-16 Admin area | Partial | LibreChat **Admin Panel** (v0.8.5+, service `admin-panel`, needs `ADMIN_PANEL_SESSION_SECRET`) handles users, roles, groups, config overrides. Our dashboard covers only spend, approvals, audit search, connector health |
 | FR-16 User area | Ours | My pending actions, My connections, My usage |
-| FR-17 Token vault | Ours | As in BRD |
+| FR-17 Token vault | Ours | As in BRD; see D13 |
 
 ## Decisions that change the BRD
 
@@ -95,6 +95,17 @@ ERPNext v16 (Frappe) has a built-in OAuth 2 provider, and its REST API accepts t
 - **Identity rule:** before each tool call `mcp-erpnext` asks ERPNext who the token belongs to. If that email is not the LibreChat user's email, it refuses (`ERP_REQUIRE_MATCHING_EMAIL=true`, the production setting). The demo server sets `false`, so one real Google account can connect as a fictional employee (e.g. Rana) to show per-user permissions. Both emails are written to the audit log either way.
 - Read-only tools: `erp_list_sales_orders`, `erp_get_sales_order`, `erp_low_stock` (available = on hand − reserved, below the warehouse reorder level, the rule in the procurement doc), `erp_customer_balance` (unpaid + overdue invoices + unbilled open orders vs credit limit), `erp_list_invoices`. Writes such as a draft quotation will go through governance-api approvals.
 - A permission error from ERPNext is shown as such ("ERPNext says you do not have permission to read Sales Invoices"). Unlike Drive, this reveals nothing about a specific record; it names a document type.
+
+### D13. Token vault (FR-17): governance-api's own ERPNext connection, for actions run after approval
+An approved action runs later (minutes or hours after the chat), in governance-api, not in the chat. LibreChat's stored token (D10, D12) is not available there and expires in an hour. So governance-api keeps its own copy of each user's ERPNext credentials: the FR-17 vault.
+- **Separate OAuth client** in ERPNext ("Company AI approvals", `GOV_ERP_CLIENT_ID/SECRET`), registered by `seed-erpnext.sh`. The user connects it once from the dashboard's **My connections** page (`DASHBOARD_URL/connections/erpnext/callback`). Reads keep using LibreChat's connection, so a user connects ERPNext twice: once for reading in chat, once for approved writes. Disconnecting one does not affect the other.
+- Flow: authorization code + **PKCE S256** + `client_secret_post`. The `state` is random, stored only as a SHA-256 hash, single use, bound to the user who clicked Connect, valid 10 minutes.
+- Storage: AES-256-GCM, random 12-byte IV per record, key version per record. The associated data is `(user, connector)`, so a ciphertext copied to another user's row does not decrypt. Keys live in `secrets/vault-keys` on the server (a Docker secret, one `version:base64` line per key, created by `deploy.sh`), never in the database, `.env` or git. Rotation: add a higher version line; new writes and refreshes use it; remove the old line when no row uses it.
+- Use: only in-process action handlers call `getAccessToken()`. No HTTP route returns a token; MCP servers never see vault credentials. The token is refreshed when less than 2 minutes remain; the row is locked during refresh so parallel actions cannot spend the same refresh token. A refused refresh deletes the row and asks the user to connect again.
+- Identity rule (D12) applies at connect time: with `ERP_REQUIRE_MATCHING_EMAIL=true` an ERPNext account other than the user's email is refused and its tokens revoked.
+- Disconnect (FR-13) and Admin offboarding (FR-14) delete the row at once, then revoke the refresh and access tokens at ERPNext (best effort). Known ERPNext limit: when it rotates a refresh token on refresh it does not revoke the old one, so an older refresh token stays valid in ERPNext until revoked there; it is gone from our side.
+- Audit kind `connection`: connected, connect_refused, disconnected, connection_expired, connection_unreadable. Never tokens.
+- If `secrets/vault-keys` is lost, nothing leaks; stored connections become unreadable, are deleted on next use, and users connect again. Back the file up with the server backups (Week 3).
 
 ### D7. CI/CD
 GitHub Actions validates on every push and PR (compose config, YAML, shellcheck, no tracked secrets). On `main` it uploads `deploy/` and `scripts/` to `/opt/company-ai` over SSH with a dedicated deploy key and runs `deploy.sh`. Secrets are generated on the server (`bootstrap-env.sh`) and never pass through GitHub. Images are pinned: LibreChat `v0.8.8`, Admin Panel `1.0.0`, RAG API `v0.9.0`.

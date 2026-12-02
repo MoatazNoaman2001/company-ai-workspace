@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { KeyRing } from '../vault/key-ring.js';
 
 const secret = z.string().min(32, 'must be at least 32 characters');
 
@@ -18,9 +20,24 @@ const schema = z.object({
   ADMIN_EMAILS: z.string().default(''),
   /** Base URL of the governance dashboard, used for confirm links. */
   DASHBOARD_URL: z.string().url().optional(),
+
+  // FR-17 token vault. Keys: one per line, "<version>:<base64 of 32 random bytes>"; the highest version encrypts.
+  /** File with the vault keys (a Docker secret, never in the database or git). */
+  VAULT_KEYS_FILE: z.string().default('/run/secrets/vault_keys'),
+  /** The keys inline instead of a file (tests only). */
+  VAULT_KEYS: z.string().optional(),
+
+  // ERPNext as an OAuth provider for the vault (D13). Without client id/secret the connector is "not available".
+  ERP_URL: z.string().url().default('http://erpnext:8080'),
+  /** Browser-facing ERPNext URL, for the sign-in page. */
+  ERP_PUBLIC_URL: z.string().url().optional(),
+  GOV_ERP_CLIENT_ID: z.string().optional(),
+  GOV_ERP_CLIENT_SECRET: z.string().optional(),
+  /** D12 identity rule: the ERPNext account must be the user's own email. `false` only on the demo server. */
+  ERP_REQUIRE_MATCHING_EMAIL: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 });
 
-export type Config = z.infer<typeof schema> & { adminEmails: Set<string> };
+export type Config = z.infer<typeof schema> & { adminEmails: Set<string>; vaultKeys: KeyRing };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = schema.safeParse(env);
@@ -29,5 +46,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Invalid configuration: ${problems}`);
   }
   const adminEmails = new Set(parsed.data.ADMIN_EMAILS.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
-  return { ...parsed.data, adminEmails };
+  let keysText = parsed.data.VAULT_KEYS;
+  if (keysText === undefined) {
+    try {
+      keysText = readFileSync(parsed.data.VAULT_KEYS_FILE, 'utf8');
+    } catch {
+      throw new Error(`Invalid configuration: vault keys file ${parsed.data.VAULT_KEYS_FILE} is missing or unreadable`);
+    }
+  }
+  const vaultKeys = KeyRing.parse(keysText);
+  return { ...parsed.data, adminEmails, vaultKeys, VAULT_KEYS: undefined };
 }

@@ -1,6 +1,6 @@
 import type { Queryable } from '../core/db.js';
 
-export type AuditKind = 'tool_call' | 'approval' | 'model_call' | 'admin';
+export type AuditKind = 'tool_call' | 'approval' | 'model_call' | 'admin' | 'connection';
 
 export interface AuditEvent {
   ts: Date;

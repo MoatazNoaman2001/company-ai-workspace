@@ -47,6 +47,7 @@ beforeAll(async () => {
   const cfg = loadConfig({
     DATABASE_URL: 'unused', GOV_MCP_SECRET: MCP, GOV_DASHBOARD_SECRET: DASH, MVP_SELF_CONFIRM_LIMIT: '50000',
     APPROVAL_TTL_HOURS: '24', ADMIN_EMAILS: ADMIN, DASHBOARD_URL: 'https://dash.example', SWEEP_INTERVAL_MS: '0',
+    VAULT_KEYS: `1:${Buffer.alloc(32, 7).toString('base64')}`,
   });
   // The real AppModule (guards, filter, controllers, services) with test infrastructure swapped in.
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })

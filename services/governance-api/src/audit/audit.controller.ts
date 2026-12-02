@@ -16,7 +16,7 @@ const toolCallBody = z.object({
 const eventsQuery = z.object({
   actor: z.string().optional(),
   connector: z.string().optional(),
-  kind: z.enum(['tool_call', 'approval', 'model_call', 'admin']).optional(),
+  kind: z.enum(['tool_call', 'approval', 'model_call', 'admin', 'connection']).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
   limit: z.coerce.number().int().min(1).max(5000).default(500),

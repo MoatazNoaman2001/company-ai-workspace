@@ -4,7 +4,7 @@ import { createPgDb, type Db } from './db.js';
 import { HandlerRegistry } from './handlers.js';
 import { JsonLogger } from './json-logger.js';
 import { migrate } from './migrations.js';
-import { APP_CONFIG, CLOCK, DB, HANDLERS } from './tokens.js';
+import { APP_CONFIG, CLOCK, DB, HANDLERS, HTTP_FETCH, type FetchFn } from './tokens.js';
 
 /**
  * Global infrastructure: configuration, clock, database (migrated on startup) and the registry of
@@ -15,6 +15,7 @@ import { APP_CONFIG, CLOCK, DB, HANDLERS } from './tokens.js';
   providers: [
     { provide: APP_CONFIG, useFactory: (): Config => loadConfig() },
     { provide: CLOCK, useValue: () => new Date() },
+    { provide: HTTP_FETCH, useValue: ((input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) })) satisfies FetchFn },
     {
       provide: DB,
       inject: [APP_CONFIG],
@@ -28,7 +29,7 @@ import { APP_CONFIG, CLOCK, DB, HANDLERS } from './tokens.js';
     // Connector write actions are registered here as connectors arrive (ERPNext next).
     { provide: HANDLERS, useFactory: () => new HandlerRegistry() },
   ],
-  exports: [APP_CONFIG, CLOCK, DB, HANDLERS],
+  exports: [APP_CONFIG, CLOCK, DB, HANDLERS, HTTP_FETCH],
 })
 export class CoreModule implements OnApplicationShutdown {
   constructor(@Inject(DB) private readonly db: Db) {}

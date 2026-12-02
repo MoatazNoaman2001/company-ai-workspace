@@ -13,6 +13,16 @@ if grep -q '__HEX[0-9]*__' .env; then
   exit 1
 fi
 
+# FR-17 vault key: created once, here on the server; never in git or .env. governance-api runs as uid 1000.
+# Losing it does not leak anything, but every stored connection becomes unreadable (users connect again).
+if [ ! -s secrets/vault-keys ]; then
+  echo "==> creating the token vault key (secrets/vault-keys)"
+  install -d -m 700 secrets
+  (umask 077; printf '1:%s\n' "$(openssl rand -base64 32)" > secrets/vault-keys)
+fi
+chown 1000:1000 secrets/vault-keys
+chmod 400 secrets/vault-keys
+
 echo "==> pulling images"
 docker compose pull --quiet
 echo "==> starting stack"

@@ -169,6 +169,18 @@ docker compose -f /opt/company-ai/compose.yaml logs --since 1d mcp-google | grep
 - Demo: connect as `rana.fathy@deltapv.example` (or another demo user) with `ERP_DEMO_USER_PASSWORD` from the server `.env`. Production keeps `ERP_REQUIRE_MATCHING_EMAIL=true`.
 - Every tool call (both connectors) is also in governance-api's audit log: admin `GET /v1/audit/events`.
 
+Token vault (FR-17, D13): governance-api's own ERPNext connection, used only to run actions after the user confirms them.
+- Users connect from the dashboard's **My connections** page (`DASHBOARD_URL`, :8445). ERPNext shows the consent screen "Company AI approvals".
+- Encryption key: `/opt/company-ai/secrets/vault-keys`, created once by `deploy.sh` (owner uid 1000, mode 400). Include it in backups. Never put it in `.env` or git.
+- Rotate the key: append a line `2:<openssl rand -base64 32>` to the file and redeploy. New writes use version 2; older rows still open with version 1. Remove line 1 later (rows still on it become unreadable and their users reconnect).
+- Check stored connections (shows no tokens; the secret column is ciphertext):
+
+```bash
+docker exec company-ai-govdb psql -U governance -d governance -c "SELECT user_email, connector, external_user, key_version, access_expires_at, connected_at FROM connector_credentials"
+```
+
+- Offboard a user (FR-14): admin `DELETE /v1/admin/users/<email>/connections` (from the dashboard). Removes and revokes every stored credential.
+
 ## 10. ERPNext
 
 ERPNext v16 runs as its own compose project `company-ai-erp` (`/opt/company-ai/erpnext.compose.yaml`), started by `deploy.sh`.
@@ -228,3 +240,4 @@ To be written in Week 3 (restic to off-server storage, tested restore).
 | 2026-11-22 | ERPNext v16.53.0 deployed (internal only, :8446) |
 | 2026-12-02 | ERPNext seeded with the demo company; per-user roles verified |
 | 2026-12-02 | mcp-erpnext (read-only, ERPNext OAuth per user) |
+| 2026-12-02 | Token vault in governance-api (D13): ERPNext connect with PKCE, AES-256-GCM, refresh, disconnect, offboarding |

@@ -275,8 +275,24 @@ def sales(data):
         log(f"  WARNING total mismatch {m}")
 
 
+def register_oauth_client(cid, secret, app_name, redirect):
+    if not (cid and secret and redirect):
+        log(f"oauth: '{app_name}' skipped (client id, secret or base URL not passed)")
+        return
+    fields = {"app_name": app_name, "client_secret": secret, "scopes": "all openid",
+              "redirect_uris": redirect, "default_redirect_uri": redirect, "grant_type": "Authorization Code",
+              "response_type": "Code", "token_endpoint_auth_method": "Client Secret Post", "skip_authorization": 0}
+    if frappe.db.exists("OAuth Client", cid):
+        doc = frappe.get_doc("OAuth Client", cid)
+        doc.update(fields)
+        doc.save()
+    else:
+        frappe.get_doc({"doctype": "OAuth Client", **fields}).insert(set_name=cid)
+    log(f"oauth: '{app_name}' registered, redirect {redirect}")
+
+
 def oauth_and_logins(data):
-    """D12: register LibreChat as an OAuth client of ERPNext, set the public URL, and (demo only) give the
+    """D12/D13: register LibreChat and governance-api as OAuth clients of ERPNext, set the public URL, and (demo only) give the
     demo employees a password so a person can sign in as them. Values come from the server .env."""
     from frappe.installer import update_site_config
     from frappe.utils.password import update_password
@@ -284,21 +300,15 @@ def oauth_and_logins(data):
     env = os.environ
     if env.get("ERP_PUBLIC_URL"):
         update_site_config("host_name", env["ERP_PUBLIC_URL"].rstrip("/"))
-    cid, secret, librechat = env.get("ERP_OAUTH_CLIENT_ID"), env.get("ERP_OAUTH_CLIENT_SECRET"), env.get("DOMAIN_SERVER")
-    if cid and secret and librechat:
-        redirect = f"{librechat.rstrip('/')}/api/mcp/erpnext/oauth/callback"
-        fields = {"app_name": "LibreChat (Company AI Workspace)", "client_secret": secret, "scopes": "all openid",
-                  "redirect_uris": redirect, "default_redirect_uri": redirect, "grant_type": "Authorization Code",
-                  "response_type": "Code", "token_endpoint_auth_method": "Client Secret Post", "skip_authorization": 0}
-        if frappe.db.exists("OAuth Client", cid):
-            doc = frappe.get_doc("OAuth Client", cid)
-            doc.update(fields)
-            doc.save()
-        else:
-            frappe.get_doc({"doctype": "OAuth Client", **fields}).insert(set_name=cid)
-        log(f"oauth: client registered, redirect {redirect}")
-    else:
-        log("oauth: skipped (ERP_OAUTH_CLIENT_ID / ERP_OAUTH_CLIENT_SECRET / DOMAIN_SERVER not passed)")
+    librechat, dashboard = env.get("DOMAIN_SERVER"), env.get("DASHBOARD_URL")
+    # Read tools: LibreChat's MCP OAuth (D12).
+    register_oauth_client(env.get("ERP_OAUTH_CLIENT_ID"), env.get("ERP_OAUTH_CLIENT_SECRET"),
+                          "LibreChat (Company AI Workspace)",
+                          librechat and f"{librechat.rstrip('/')}/api/mcp/erpnext/oauth/callback")
+    # Approved write actions: governance-api's token vault, connected from the dashboard (D13, FR-17).
+    register_oauth_client(env.get("GOV_ERP_CLIENT_ID"), env.get("GOV_ERP_CLIENT_SECRET"),
+                          "Company AI approvals (runs actions you confirm)",
+                          dashboard and f"{dashboard.rstrip('/')}/connections/erpnext/callback")
     if env.get("ERP_DEMO_USER_PASSWORD"):
         emails = {e["emp_id"]: e["email"] for e in data["employees"]}
         for emp_id in PERSONAS:

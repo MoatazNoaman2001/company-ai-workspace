@@ -77,6 +77,39 @@ export const MIGRATIONS: { version: string; sql: string }[] = [
         FOR EACH ROW EXECUTE FUNCTION audit_events_append_only();
     `,
   },
+  {
+    version: '002_token_vault',
+    sql: `
+      -- FR-17: one connected account per user and connector. Tokens are stored only as AES-256-GCM ciphertext
+      -- (secret = ciphertext || 16-byte tag), bound to (user_email, connector) as associated data.
+      CREATE TABLE connector_credentials (
+        user_email         text NOT NULL,
+        connector          text NOT NULL,
+        external_user      text NOT NULL,
+        scopes             text,
+        key_version        int  NOT NULL,
+        iv                 bytea NOT NULL,
+        secret             bytea NOT NULL,
+        access_expires_at  timestamptz,
+        connected_at       timestamptz NOT NULL,
+        refreshed_at       timestamptz,
+        PRIMARY KEY (user_email, connector)
+      );
+
+      -- Pending "Connect" clicks: the state is stored only as a hash; single use, 10 minutes.
+      CREATE TABLE oauth_states (
+        state_hash     text PRIMARY KEY,
+        user_email     text NOT NULL,
+        connector      text NOT NULL,
+        code_verifier  text NOT NULL,
+        expires_at     timestamptz NOT NULL
+      );
+
+      ALTER TABLE audit_events DROP CONSTRAINT audit_events_kind_check;
+      ALTER TABLE audit_events ADD CONSTRAINT audit_events_kind_check
+        CHECK (kind IN ('tool_call','approval','model_call','admin','connection'));
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<string[]> {

@@ -6,9 +6,11 @@ import { AuditModule } from './audit/audit.module.js';
 import { AllExceptionsFilter } from './common/all-exceptions/all-exceptions.filter.js';
 import { ServiceAuthGuard } from './common/service-auth/service-auth.guard.js';
 import { CoreModule } from './core/core.module.js';
+import { VaultModule } from './vault/vault.module.js';
+import { ConnectionsModule } from './connections/connections.module.js';
 
 @Module({
-  imports: [CoreModule, ApprovalsModule, AuditModule],
+  imports: [CoreModule, ApprovalsModule, AuditModule, VaultModule, ConnectionsModule],
   controllers: [AppController],
   providers: [
     { provide: APP_GUARD, useClass: ServiceAuthGuard },
