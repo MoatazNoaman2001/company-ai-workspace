@@ -163,7 +163,38 @@ docker compose -f /opt/company-ai/compose.yaml logs --since 1d mcp-google | grep
 
 - A user disconnects from the MCP selector. Admin revocation and the governance audit log come with governance-api (Week 2).
 
-## 10. Admin access from a network that blocks Tailscale
+## 10. ERPNext
+
+ERPNext v16 runs as its own compose project `company-ai-erp` (`/opt/company-ai/erpnext.compose.yaml`), started by `deploy.sh`.
+- Web UI: `https://<host>:8446` (Tailscale only). Inside the stack: `http://erpnext:8080`.
+- `Administrator` password: `ERP_ADMIN_PASSWORD` in `/opt/company-ai/.env`. Use it for admin setup only; connectors act as the user.
+- First start creates the site `frontend` (about 5 minutes). Then load the demo company once, from your machine at the repo root:
+
+```bash
+bash scripts/seed-erpnext.sh                 # setup wizard + demo data; safe to re-run
+bash scripts/seed-erpnext.sh --reset-sales   # rebuild orders/deliveries/invoices/payments from the CSVs
+```
+
+The seed uses the same CSVs as the Drive folder (`demo-data/drive`), so ERPNext and Drive agree. It ends with `verify: OK` when every invoice total, balance and warehouse stock matches the CSVs.
+
+What it creates: company "Delta Pumps & Valves Co. (Demo)" (DPV, EGP, fiscal year 2026, VAT 14%), warehouses `Cairo - DPV` and `Alexandria - DPV`, 25 items with reorder levels, 6 suppliers, 16 customers with credit limits and payment terms, 34 Q3 sales orders, 20 invoices and their payments. Rounded totals are off (Global Defaults), so balances keep piastres.
+
+Demo users (no password; they get API keys with the token vault), so ERPNext's own permissions apply per person (FR-09):
+
+| User | ERPNext roles | Sees |
+|---|---|---|
+| hana.helmy@deltapv.example (Sales Director) | Sales Manager | all customers and orders; no invoices |
+| rana.fathy@deltapv.example and other reps E1004–E1008 | Sales User | only customers they manage (User Permission) and those customers' orders |
+| aya.kamal@deltapv.example (Finance Manager) | Accounts Manager | customers, orders, invoices; no stock |
+| youssef.fouad@deltapv.example (Warehouse Supervisor) | Stock User | stock; ERPNext's Stock User can also read orders (needed to ship them) |
+
+Check what a user can see:
+
+```bash
+docker exec -it -w /home/frappe/frappe-bench/sites company-ai-erp-backend ../env/bin/python -c "import frappe; frappe.init(site='frontend', sites_path='.'); frappe.connect(); frappe.set_user('rana.fathy@deltapv.example'); print(len(frappe.get_list('Sales Order', limit_page_length=0)))"
+```
+
+## 11. Admin access from a network that blocks Tailscale
 
 Some networks block Tailscale entirely (the client shows "logged out", control server unreachable). Admins with SSH access can reach the instance through SSH instead. This is an admin workaround only; staff access stays Tailscale-only.
 
@@ -176,11 +207,11 @@ ssh -N -L 8443:<tailscale-ip>:8443 -L 8444:<tailscale-ip>:8444 root@<server-publ
 
 The certificate stays valid and Google sign-in / connector OAuth work, because the browser still uses the real hostname.
 
-## 11. Backup and restore
+## 12. Backup and restore
 
 To be written in Week 3 (restic to off-server storage, tested restore).
 
-## 12. Change log
+## 13. Change log
 
 | Date | Change |
 |---|---|
@@ -188,3 +219,5 @@ To be written in Week 3 (restic to off-server storage, tested restore).
 | 2026-11-17 | Google SSO; admin moved to SSO; email login disabled |
 | 2026-11-17 | Groq and Gemini models; Gemini embeddings; file search verified |
 | 2026-11-18 | mcp-google (Drive read-only) live; first tool calls verified; demo dataset |
+| 2026-11-22 | ERPNext v16.53.0 deployed (internal only, :8446) |
+| 2026-12-02 | ERPNext seeded with the demo company; per-user roles verified |
