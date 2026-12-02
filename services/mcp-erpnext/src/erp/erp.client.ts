@@ -41,7 +41,8 @@ export function likeContains(text: string): string {
 
 /**
  * ERPNext REST client bound to ONE user's OAuth access token. Every request runs as that user,
- * so ERPNext's own roles and User Permissions decide what comes back (FR-09). Read-only.
+ * so ERPNext's own roles and User Permissions decide what comes back (FR-09). Read-only: the only POST is
+ * itemPrice(), ERPNext's read-only pricing method (the same call its quotation form makes).
  */
 export class ErpClient {
   private readonly base: string;
@@ -71,11 +72,28 @@ export class ErpClient {
     return body.data;
   }
 
-  private async request<T>(url: string, what: string): Promise<T> {
+  /**
+   * Price list rate for one item, as ERPNext's quotation form computes it for this user. Sales users may not read
+   * the Item Price list directly (only Sales Master Manager can); this is how ERPNext itself prices for them.
+   */
+  async itemPrice(ctx: { itemCode: string; customer: string; company: string; priceList: string; qty: number }): Promise<{ priceListRate: number; itemName: string }> {
+    const body = await this.request<{ message: { price_list_rate?: number; item_name?: string } }>(
+      `${this.base}/api/method/erpnext.stock.get_item_details.get_item_details`, `prices for ${ctx.itemCode}`,
+      { ctx: {
+        item_code: ctx.itemCode, customer: ctx.customer, company: ctx.company, doctype: 'Quotation', selling_price_list: ctx.priceList,
+        currency: 'EGP', price_list_currency: 'EGP', conversion_rate: 1, plc_conversion_rate: 1, qty: ctx.qty, ignore_pricing_rule: 1,
+      } },
+    );
+    return { priceListRate: Number(body.message?.price_list_rate ?? 0), itemName: String(body.message?.item_name ?? '') };
+  }
+
+  private async request<T>(url: string, what: string, postBody?: unknown): Promise<T> {
     let res: Response;
     try {
       res = await this.fetchFn(url, {
-        headers: { Authorization: `Bearer ${this.accessToken}`, Accept: 'application/json' },
+        method: postBody ? 'POST' : 'GET',
+        headers: { Authorization: `Bearer ${this.accessToken}`, Accept: 'application/json', ...(postBody ? { 'Content-Type': 'application/json' } : {}) },
+        body: postBody ? JSON.stringify(postBody) : undefined,
         signal: AbortSignal.timeout(15_000),
       });
     } catch {

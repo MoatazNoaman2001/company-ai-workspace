@@ -75,7 +75,7 @@ function request(lines = [line('CP-50', 3, 10_000, 7)], extra: Record<string, un
     as: 'mcp',
     body: {
       connector: 'erpnext', action: 'create_quotation', target: { system: 'erpnext', type: 'Quotation', version: 'ignored' },
-      summary: 'Quotation for Nile Co', payload: { customer: 'Nile Co', customerName: 'Nile Co', tier: 'Gold', validTill: '2026-12-31', lines, ...extra },
+      summary: 'Quotation for Nile Co', payload: { customer: 'Nile Co', customerName: 'Nile Co', company: 'Delta Pumps', tier: 'Gold', validTill: '2026-12-31', lines, ...extra },
     },
   });
 }
@@ -131,7 +131,7 @@ describe('confirming', () => {
     const q = erp.quotations[0];
     expect(q.by).toBe(ALICE); // the requester's own ERPNext token, not a service account
     expect(q.body).toMatchObject({
-      quotation_to: 'Customer', party_name: 'Nile Co', valid_till: '2026-12-31', disable_rounded_total: 1,
+      quotation_to: 'Customer', party_name: 'Nile Co', company: 'Delta Pumps', valid_till: '2026-12-31', disable_rounded_total: 1,
       taxes: [{ charge_type: 'On Net Total', account_head: 'VAT 14% - DPV', rate: 14 }],
     });
     expect(q.body.items).toEqual([

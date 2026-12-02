@@ -114,6 +114,7 @@ An approved action runs later (minutes or hours after the chat), in governance-a
   - **Medium:** a discount above the allowance (Sales Director) or net above 50,000 (department approver).
   - **High:** net above 250,000 (Finance too).
   - In the MVP, medium and high are refused with the policy reason (Phase 2 approvers). mcp-erpnext keeps a copy of the rules only to preview and to fill in the default discount.
+- **Prices come from ERPNext's own pricing method** (`erpnext.stock.get_item_details.get_item_details`, the call its quotation form makes), never from the Item Price list: in ERPNext only Sales Master Managers may read Item Price, and the live test showed a Sales User gets 403. So both services price exactly as ERPNext would for that user.
 - **Freshness:** the version is `tier + list price per item`, computed by governance-api from the payload. At confirm time it is read again from ERPNext as the user. If a price or the customer's tier changed, the request becomes `stale` and nothing is created.
 - **Confirming without a vault connection** answers `not_connected` and the request **stays pending** (handler `ready()` hook), so the user connects and confirms again.
 - The quotation is created with the confirmed lines (price list rate, discount, rate), VAT 14% on net (`ERP_VAT_ACCOUNT`), rounded totals off. The result has the quotation name, totals, a link, and `matchesConfirmed` (ERPNext's total equals what the user confirmed).

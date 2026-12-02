@@ -62,14 +62,15 @@ export class FakeErp {
       return user ? json({ message: user }) : json({}, 401);
     }
     const bearer = this.owner.get(String(new Headers(init?.headers).get('authorization')).replace('Bearer ', ''));
+    if (url.pathname.endsWith('get_item_details.get_item_details')) {
+      if (!bearer) return json({}, 401);
+      const code = (JSON.parse(String(init?.body)) as { ctx: { item_code: string } }).ctx.item_code;
+      return json({ message: { item_code: code, price_list_rate: this.prices[code] ?? 0 } });
+    }
     if (url.pathname.startsWith('/api/resource/')) {
       if (!bearer) return json({}, 401);
       const [, , , doctype, name] = url.pathname.split('/').map(decodeURIComponent);
       if (doctype === 'Customer' && name) return this.tiers[name] ? json({ data: { name, customer_group: this.tiers[name] } }) : json({}, 404);
-      if (doctype === 'Item Price') {
-        const codes = (JSON.parse(url.searchParams.get('filters')!) as [string, string, unknown][]).find((f) => f[0] === 'item_code')![2] as string[];
-        return json({ data: codes.filter((c) => c in this.prices).map((c) => ({ item_code: c, price_list_rate: this.prices[c] })) });
-      }
       if (doctype === 'Quotation' && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as { party_name: string; items: { qty: number; rate: number }[] };
         const ok = this.allowed[bearer];

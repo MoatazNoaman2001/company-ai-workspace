@@ -21,7 +21,12 @@ const erpFetch = vi.fn(async (input: string, _init?: RequestInit) => {
     const f = new URL(input).searchParams.get('filters')!;
     return j({ data: f.includes('"item_code","=","CP-50"') ? [{ item_code: 'CP-50', item_name: 'Centrifugal Pump 50' }] : f.includes('Seal') ? [{ item_code: 'SP-9', item_name: 'Seal Kit' }] : [] });
   }
-  if (path === '/api/resource/Item Price') return j({ data: [{ item_code: 'CP-50', price_list_rate: 10000 }, { item_code: 'SP-9', price_list_rate: 250 }] });
+  if (path === '/api/resource/Company') return j({ data: [{ name: 'Delta Pumps' }] });
+  if (path.endsWith('get_item_details.get_item_details')) {
+    const ctx = JSON.parse(String(_init?.body)).ctx as { item_code: string; company: string };
+    expect(ctx.company).toBe('Delta Pumps');
+    return j({ message: { price_list_rate: { 'CP-50': 10000, 'SP-9': 250 }[ctx.item_code], item_name: ctx.item_code } });
+  }
   return new Response('{}', { status: 404 });
 });
 /** A fake governance-api: records approval requests. */
@@ -134,8 +139,10 @@ describe('erp_create_quotation (BRD rule 6: queue, never write)', () => {
     expect(text).toMatch(/^NOT created yet/);
     expect(text).toContain('CP-50 Centrifugal Pump 50 | qty 3 | list 10,000.00 | discount 7% (policy allows 7%)');
     expect(text).toContain('https://dash.example/actions/req-1');
-    // ERPNext was only read (GET), never written.
-    for (const [, init] of erpFetch.mock.calls.slice(before)) expect(init?.method ?? 'GET').toBe('GET');
+    // ERPNext was only read: GETs, plus its read-only pricing method. No document was written.
+    for (const [url, init] of erpFetch.mock.calls.slice(before)) {
+      if ((init?.method ?? 'GET') !== 'GET') expect(String(url)).toMatch(/get_item_details\.get_item_details$/);
+    }
 
     const [url, init] = govFetch.mock.calls[0];
     expect(url).toBe('http://governance-api:8080/v1/approvals');
@@ -145,7 +152,7 @@ describe('erp_create_quotation (BRD rule 6: queue, never write)', () => {
     const sent = JSON.parse(String(init!.body));
     expect(sent).toMatchObject({ connector: 'erpnext', action: 'create_quotation', target: { system: 'erpnext', type: 'Quotation' } });
     expect(sent.payload).toMatchObject({
-      customer: 'Nile Co', tier: 'Gold',
+      customer: 'Nile Co', company: 'Delta Pumps', tier: 'Gold',
       lines: [
         { itemCode: 'CP-50', qty: 3, listPrice: 10000, discountPercent: 7 },
         { itemCode: 'SP-9', qty: 20, listPrice: 250, discountPercent: 5 },

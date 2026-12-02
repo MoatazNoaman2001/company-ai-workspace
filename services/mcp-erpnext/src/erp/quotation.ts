@@ -35,18 +35,18 @@ async function resolveItem(erp: ErpClient, text: string): Promise<ItemRow> {
 export async function prepareQuotation(erp: ErpClient, input: QuoteInput, today: Date) {
   const c = await resolveCustomer(erp, input.customer);
   const customer = await erp.get<{ name: string; customer_name: string; customer_group: string | null }>('Customer', c.name);
+  const companies = await erp.list<{ name: string }>('Company', { fields: ['name'], limit: 2 });
+  if (companies.length !== 1) throw new ErpError('invalid', 'Cannot tell which ERPNext company to quote from.');
+  const company = companies[0].name;
   const items = await Promise.all(input.items.map((i) => resolveItem(erp, i.item)));
-  const codes = [...new Set(items.map((i) => i.item_code))];
-  const prices = await erp.list<{ item_code: string; price_list_rate: number }>('Item Price', {
-    fields: ['item_code', 'price_list_rate'], filters: [['price_list', '=', PRICE_LIST], ['item_code', 'in', codes]], limit: 0,
-  });
-  const price = new Map(prices.map((p) => [p.item_code, p.price_list_rate]));
+  const prices = await Promise.all(items.map((it, i) =>
+    erp.itemPrice({ itemCode: it.item_code, customer: customer.name, company, priceList: PRICE_LIST, qty: input.items[i].qty })));
   const tier = customer.customer_group;
 
   const lines = input.items.map((req, i) => {
     const it = items[i];
-    const listPrice = price.get(it.item_code);
-    if (listPrice === undefined) throw new ErpError('not_found', `${it.item_code} has no price in the ${PRICE_LIST} price list.`);
+    const listPrice = prices[i].priceListRate;
+    if (!listPrice) throw new ErpError('not_found', `${it.item_code} has no price in the ${PRICE_LIST} price list.`);
     const allowed = allowedDiscount(req.qty, tier);
     return { itemCode: it.item_code, itemName: it.item_name, qty: req.qty, listPrice, discountPercent: req.discountPercent ?? allowed, allowed };
   });
@@ -54,7 +54,7 @@ export async function prepareQuotation(erp: ErpClient, input: QuoteInput, today:
   const validTill = new Date(today.getTime() + input.validDays * 86_400_000).toISOString().slice(0, 10);
 
   const payload = {
-    customer: customer.name, customerName: customer.customer_name, tier, validTill,
+    customer: customer.name, customerName: customer.customer_name, company, tier, validTill,
     lines: lines.map(({ allowed: _a, ...l }) => l),
   };
   const preview = [

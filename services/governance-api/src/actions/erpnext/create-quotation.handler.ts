@@ -12,6 +12,7 @@ export const quotationPayload = z.object({
   /** ERPNext Customer name (id), resolved by mcp-erpnext as the user. */
   customer: z.string().min(1).max(140),
   customerName: z.string().min(1).max(140),
+  company: z.string().min(1).max(140),
   /** Customer group as read from ERPNext (Gold/Silver/Bronze). */
   tier: z.string().max(140).nullable(),
   validTill: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -26,7 +27,6 @@ export const quotationPayload = z.object({
 });
 export type QuotationPayload = z.infer<typeof quotationPayload>;
 
-interface PriceRow { item_code: string; price_list_rate: number }
 interface QuotationDoc { name: string; net_total: number; grand_total: number; status: string; docstatus: number }
 
 /**
@@ -78,14 +78,18 @@ export class CreateQuotationHandler implements ActionHandler {
     const erp = await this.erp(row);
     const customer = await erp.get<{ customer_group: string | null }>(`/api/resource/Customer/${encodeURIComponent(p.customer)}`);
     const codes = [...new Set(p.lines.map((l) => l.itemCode))];
-    const prices = await erp.get<PriceRow[]>('/api/resource/Item Price', {
-      fields: ['item_code', 'price_list_rate'],
-      filters: [['price_list', '=', this.cfg.ERP_PRICE_LIST], ['item_code', 'in', codes]],
-      limit_page_length: 0,
-    });
-    const now = new Map(prices.map((r) => [r.item_code, r.price_list_rate]));
-    // A missing price reads as -1, so it never matches.
-    return pricingVersion(customer.customer_group, codes.map((c) => ({ itemCode: c, listPrice: now.get(c) ?? -1 })));
+    // Sales users cannot read Item Price directly; ERPNext's own pricing method is what its quotation form uses.
+    const prices = await Promise.all(codes.map(async (code) => {
+      const d = await erp.post<{ price_list_rate?: number }>('/api/method/erpnext.stock.get_item_details.get_item_details', {
+        ctx: {
+          item_code: code, customer: p.customer, company: p.company, doctype: 'Quotation', selling_price_list: this.cfg.ERP_PRICE_LIST,
+          currency: 'EGP', price_list_currency: 'EGP', conversion_rate: 1, plc_conversion_rate: 1, qty: 1, ignore_pricing_rule: 1,
+        },
+      });
+      // A missing price reads as -1, so it never matches.
+      return { itemCode: code, listPrice: d?.price_list_rate || -1 };
+    }));
+    return pricingVersion(customer.customer_group, prices);
   }
 
   async execute(row: ApprovalRow): Promise<Record<string, unknown>> {
@@ -94,6 +98,7 @@ export class CreateQuotationHandler implements ActionHandler {
     const doc = await erp.post<QuotationDoc>('/api/resource/Quotation', {
       quotation_to: 'Customer',
       party_name: p.customer,
+      company: p.company,
       transaction_date: row.decided_at ? new Date(row.decided_at).toISOString().slice(0, 10) : undefined,
       valid_till: p.validTill,
       selling_price_list: this.cfg.ERP_PRICE_LIST,
