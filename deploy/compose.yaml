@@ -149,7 +149,29 @@ services:
     container_name: company-ai-governance-api
     image: ghcr.io/moataznoaman2001/company-ai-governance-api:${IMAGE_TAG:-main}
     depends_on:
-      # FR-16 governance dashboard: My pending actions, My connections. Tailscale only (:8445).
+      govdb:
+        condition: service_healthy
+    environment:
+      - PORT=8080
+      - DATABASE_URL=postgres://governance:${GOVDB_PASSWORD}@govdb:5432/governance
+      - GOV_MCP_SECRET=${GOV_MCP_SECRET}
+      - GOV_DASHBOARD_SECRET=${GOV_DASHBOARD_SECRET}
+      - MVP_SELF_CONFIRM_LIMIT=${MVP_SELF_CONFIRM_LIMIT:-50000}
+      - APPROVAL_TTL_HOURS=${APPROVAL_TTL_HOURS:-24}
+      - ADMIN_EMAILS=${ADMIN_EMAILS}
+      - DASHBOARD_URL=${DASHBOARD_URL:-}
+      - ERP_URL=http://erpnext:8080
+      - ERP_PUBLIC_URL=${ERP_PUBLIC_URL:-}
+      - GOV_ERP_CLIENT_ID=${GOV_ERP_CLIENT_ID:-}
+      - GOV_ERP_CLIENT_SECRET=${GOV_ERP_CLIENT_SECRET:-}
+      - ERP_REQUIRE_MATCHING_EMAIL=${ERP_REQUIRE_MATCHING_EMAIL:-true}
+    # FR-17 vault encryption keys, mounted at /run/secrets/vault_keys (created by deploy.sh, never in git).
+    secrets: [vault_keys]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # FR-16 governance dashboard: My pending actions, My connections. Tailscale only (:8445).
   dashboard:
     <<: *restart
     container_name: company-ai-dashboard
@@ -172,28 +194,6 @@ services:
     tmpfs:
       - /tmp
       - /app/.next/cache:uid=1000,gid=1000
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-
-  govdb:
-        condition: service_healthy
-    environment:
-      - PORT=8080
-      - DATABASE_URL=postgres://governance:${GOVDB_PASSWORD}@govdb:5432/governance
-      - GOV_MCP_SECRET=${GOV_MCP_SECRET}
-      - GOV_DASHBOARD_SECRET=${GOV_DASHBOARD_SECRET}
-      - MVP_SELF_CONFIRM_LIMIT=${MVP_SELF_CONFIRM_LIMIT:-50000}
-      - APPROVAL_TTL_HOURS=${APPROVAL_TTL_HOURS:-24}
-      - ADMIN_EMAILS=${ADMIN_EMAILS}
-      - DASHBOARD_URL=${DASHBOARD_URL:-}
-      - ERP_URL=http://erpnext:8080
-      - ERP_PUBLIC_URL=${ERP_PUBLIC_URL:-}
-      - GOV_ERP_CLIENT_ID=${GOV_ERP_CLIENT_ID:-}
-      - GOV_ERP_CLIENT_SECRET=${GOV_ERP_CLIENT_SECRET:-}
-      - ERP_REQUIRE_MATCHING_EMAIL=${ERP_REQUIRE_MATCHING_EMAIL:-true}
-    # FR-17 vault encryption keys, mounted at /run/secrets/vault_keys (created by deploy.sh, never in git).
-    secrets: [vault_keys]
-    read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
