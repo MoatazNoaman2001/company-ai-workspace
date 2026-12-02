@@ -28,6 +28,9 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: "3306"
+      # ERPNext is the OAuth server for mcp-erpnext (D12). TLS ends at `tailscale serve`, so requests reach
+      # ERPNext as http; oauthlib would refuse them. Outside traffic is HTTPS; the http leg stays on this host.
+      OAUTHLIB_INSECURE_TRANSPORT: "1"
     depends_on:
       configurator:
         condition: service_completed_successfully

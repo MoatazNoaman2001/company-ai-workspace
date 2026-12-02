@@ -34,6 +34,8 @@ transactions:
 mcpSettings:
   allowedAddresses:
     - 'mcp-google:8080'
+    - 'mcp-erpnext:8080'
+    - 'erpnext:8080'
 
 mcpServers:
   # FR-08 / D8 / D10: Drive search as the signed-in user. LibreChat runs the Google OAuth flow per user,
@@ -57,6 +59,30 @@ mcpServers:
       token_endpoint_auth_methods_supported: ['client_secret_post']
     timeout: 30000
     serverInstructions: 'Use drive_search to find files, then drive_read_file to read them. Answer only from what you read and always cite the file name and link. If nothing relevant is found, say so.'
+
+  # FR-09 / D12: ERPNext as the signed-in user. ERPNext itself is the OAuth server: the user signs in to
+  # ERPNext once, LibreChat stores the token encrypted and sends it as Bearer, so ERPNext's own roles and
+  # User Permissions decide every answer. Sign-in happens in the browser (public URL); the token exchange
+  # happens server-side over the internal network.
+  erpnext:
+    title: 'ERPNext'
+    description: 'Sales orders, invoices, customer balances and stock from ERPNext (read-only, your ERPNext permissions).'
+    type: streamable-http
+    url: 'http://mcp-erpnext:8080/mcp'
+    headers:
+      X-Service-Secret: '${MCP_SERVICE_SECRET}'
+      X-User-Email: '{{LIBRECHAT_USER_EMAIL}}'
+      X-User-Id: '{{LIBRECHAT_USER_ID}}'
+    requiresOAuth: true
+    oauth:
+      authorization_url: '${ERP_PUBLIC_URL}/api/method/frappe.integrations.oauth2.authorize'
+      token_url: 'http://erpnext:8080/api/method/frappe.integrations.oauth2.get_token'
+      client_id: '${ERP_OAUTH_CLIENT_ID}'
+      client_secret: '${ERP_OAUTH_CLIENT_SECRET}'
+      scope: 'all openid'
+      token_endpoint_auth_methods_supported: ['client_secret_post']
+    timeout: 30000
+    serverInstructions: 'ERPNext is the system of record for orders, invoices, balances and stock. Use the erp_* tools for those numbers and say they come from ERPNext. Amounts are EGP; order totals include 14% VAT. If a tool says the user lacks permission, tell them so; do not guess the numbers.'
 
 endpoints:
   # FR-03: custom providers list approved models explicitly (fetch: false), nothing else appears.

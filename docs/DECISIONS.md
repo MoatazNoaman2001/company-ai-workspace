@@ -88,6 +88,14 @@ All custom services (governance-api, MCP connectors, later the dashboard's API s
 - Data access is plain `pg` with forward-only SQL migrations, so the database enforces invariants itself (append-only audit trigger, CHECK constraints). No ORM for now.
 - MCP endpoints host the official MCP SDK inside a Nest controller (stateless Streamable HTTP).
 
+### D12. ERPNext connector: ERPNext is the OAuth server, each call runs as the user
+ERPNext v16 (Frappe) has a built-in OAuth 2 provider, and its REST API accepts the resulting Bearer token as that user. So `mcp-erpnext` works exactly like `mcp-google` (D10): the user clicks **Connect** once, signs in to ERPNext, LibreChat stores the token encrypted and sends it on each call. ERPNext's own roles and User Permissions decide every answer (FR-09). No shared admin key or service account exists.
+- OAuth client "LibreChat" is registered in ERPNext by `scripts/seed-erpnext.sh` from `ERP_OAUTH_CLIENT_ID/SECRET` in the server `.env`. Redirect: `DOMAIN_SERVER/api/mcp/erpnext/oauth/callback`, scope `all openid`, `client_secret_post`, consent screen on.
+- Browser sign-in uses `ERP_PUBLIC_URL` (Tailscale HTTPS, :8446). LibreChat's server exchanges the code over the internal network (`http://erpnext:8080`). TLS ends at `tailscale serve`, so ERPNext sees `http`. The backend sets `OAUTHLIB_INSECURE_TRANSPORT=1`, because outside traffic is always HTTPS and the `http` leg never leaves the host.
+- **Identity rule:** before each tool call `mcp-erpnext` asks ERPNext who the token belongs to. If that email is not the LibreChat user's email, it refuses (`ERP_REQUIRE_MATCHING_EMAIL=true`, the production setting). The demo server sets `false`, so one real Google account can connect as a fictional employee (e.g. Rana) to show per-user permissions. Both emails are written to the audit log either way.
+- Read-only tools: `erp_list_sales_orders`, `erp_get_sales_order`, `erp_low_stock` (available = on hand − reserved, below the warehouse reorder level, the rule in the procurement doc), `erp_customer_balance` (unpaid + overdue invoices + unbilled open orders vs credit limit), `erp_list_invoices`. Writes such as a draft quotation will go through governance-api approvals.
+- A permission error from ERPNext is shown as such ("ERPNext says you do not have permission to read Sales Invoices"). Unlike Drive, this reveals nothing about a specific record; it names a document type.
+
 ### D7. CI/CD
 GitHub Actions validates on every push and PR (compose config, YAML, shellcheck, no tracked secrets). On `main` it uploads `deploy/` and `scripts/` to `/opt/company-ai` over SSH with a dedicated deploy key and runs `deploy.sh`. Secrets are generated on the server (`bootstrap-env.sh`) and never pass through GitHub. Images are pinned: LibreChat `v0.8.8`, Admin Panel `1.0.0`, RAG API `v0.9.0`.
 

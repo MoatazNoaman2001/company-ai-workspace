@@ -163,6 +163,12 @@ docker compose -f /opt/company-ai/compose.yaml logs --since 1d mcp-google | grep
 
 - A user disconnects from the MCP selector. Admin revocation and the governance audit log come with governance-api (Week 2).
 
+`erpnext` (service `mcp-erpnext`): sales orders, invoices, customer balance and low stock as the signed-in ERPNext user, read-only (D12).
+- A user connects once from the MCP selector. The ERPNext sign-in and consent page opens at `ERP_PUBLIC_URL`; after that, every answer uses that user's ERPNext permissions.
+- The OAuth client is (re)registered by `bash scripts/seed-erpnext.sh` (values from the server `.env`). If you change `DOMAIN_SERVER` or rotate `ERP_OAUTH_CLIENT_SECRET`, re-run it, then `deploy.sh`.
+- Demo: connect as `rana.fathy@deltapv.example` (or another demo user) with `ERP_DEMO_USER_PASSWORD` from the server `.env`. Production keeps `ERP_REQUIRE_MATCHING_EMAIL=true`.
+- Every tool call (both connectors) is also in governance-api's audit log: admin `GET /v1/audit/events`.
+
 ## 10. ERPNext
 
 ERPNext v16 runs as its own compose project `company-ai-erp` (`/opt/company-ai/erpnext.compose.yaml`), started by `deploy.sh`.
@@ -179,7 +185,7 @@ The seed uses the same CSVs as the Drive folder (`demo-data/drive`), so ERPNext 
 
 What it creates: company "Delta Pumps & Valves Co. (Demo)" (DPV, EGP, fiscal year 2026, VAT 14%), warehouses `Cairo - DPV` and `Alexandria - DPV`, 25 items with reorder levels, 6 suppliers, 16 customers with credit limits and payment terms, 34 Q3 sales orders, 20 invoices and their payments. Rounded totals are off (Global Defaults), so balances keep piastres.
 
-Demo users (no password; they get API keys with the token vault), so ERPNext's own permissions apply per person (FR-09):
+Demo users (password: `ERP_DEMO_USER_PASSWORD` in the server `.env`, set by the seed), so ERPNext's own permissions apply per person (FR-09):
 
 | User | ERPNext roles | Sees |
 |---|---|---|
@@ -221,3 +227,4 @@ To be written in Week 3 (restic to off-server storage, tested restore).
 | 2026-11-18 | mcp-google (Drive read-only) live; first tool calls verified; demo dataset |
 | 2026-11-22 | ERPNext v16.53.0 deployed (internal only, :8446) |
 | 2026-12-02 | ERPNext seeded with the demo company; per-user roles verified |
+| 2026-12-02 | mcp-erpnext (read-only, ERPNext OAuth per user) |

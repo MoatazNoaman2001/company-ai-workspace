@@ -12,10 +12,12 @@ Safe to re-run: every step skips what already exists. Order of steps:
   5. opening stock on 2026-06-30, sized so that after Q3 deliveries the stock equals 13-Inventory-Stock
   6. Q3 sales orders -> delivery notes -> sales invoices (same numbers as 12-Invoices) -> payments
   7. credit limits (last, so seeding historical orders is not blocked by them)
+Also (D12): LibreChat's OAuth client in ERPNext and demo-user passwords, from the server .env.
 """
 
 import csv
 import datetime as dt
+import os
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -273,6 +275,38 @@ def sales(data):
         log(f"  WARNING total mismatch {m}")
 
 
+def oauth_and_logins(data):
+    """D12: register LibreChat as an OAuth client of ERPNext, set the public URL, and (demo only) give the
+    demo employees a password so a person can sign in as them. Values come from the server .env."""
+    from frappe.installer import update_site_config
+    from frappe.utils.password import update_password
+
+    env = os.environ
+    if env.get("ERP_PUBLIC_URL"):
+        update_site_config("host_name", env["ERP_PUBLIC_URL"].rstrip("/"))
+    cid, secret, librechat = env.get("ERP_OAUTH_CLIENT_ID"), env.get("ERP_OAUTH_CLIENT_SECRET"), env.get("DOMAIN_SERVER")
+    if cid and secret and librechat:
+        redirect = f"{librechat.rstrip('/')}/api/mcp/erpnext/oauth/callback"
+        fields = {"app_name": "LibreChat (Company AI Workspace)", "client_secret": secret, "scopes": "all openid",
+                  "redirect_uris": redirect, "default_redirect_uri": redirect, "grant_type": "Authorization Code",
+                  "response_type": "Code", "token_endpoint_auth_method": "Client Secret Post", "skip_authorization": 0}
+        if frappe.db.exists("OAuth Client", cid):
+            doc = frappe.get_doc("OAuth Client", cid)
+            doc.update(fields)
+            doc.save()
+        else:
+            frappe.get_doc({"doctype": "OAuth Client", **fields}).insert(set_name=cid)
+        log(f"oauth: client registered, redirect {redirect}")
+    else:
+        log("oauth: skipped (ERP_OAUTH_CLIENT_ID / ERP_OAUTH_CLIENT_SECRET / DOMAIN_SERVER not passed)")
+    if env.get("ERP_DEMO_USER_PASSWORD"):
+        emails = {e["emp_id"]: e["email"] for e in data["employees"]}
+        for emp_id in PERSONAS:
+            update_password(emails[emp_id], env["ERP_DEMO_USER_PASSWORD"])
+        log(f"logins: password set for {len(PERSONAS)} demo users")
+    frappe.db.commit()
+
+
 def reset_sales():
     """--reset-sales: cancel and delete all payments, invoices, deliveries and orders, and the credit limits,
     so sales() can rebuild them. Masters, users and opening stock stay."""
@@ -346,6 +380,7 @@ def main(data_dir):
             reset_sales()
         masters(data)
         users(data)
+        oauth_and_logins(data)
         customers(data)
         opening_stock(data)
         sales(data)

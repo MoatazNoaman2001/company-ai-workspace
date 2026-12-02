@@ -127,6 +127,22 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # FR-09: ERPNext read tools as the signed-in user (their own ERPNext OAuth token). Internal only.
+  mcp-erpnext:
+    <<: *restart
+    container_name: company-ai-mcp-erpnext
+    image: ghcr.io/moataznoaman2001/company-ai-mcp-erpnext:${IMAGE_TAG:-main}
+    environment:
+      - PORT=8080
+      - MCP_SERVICE_SECRET=${MCP_SERVICE_SECRET}
+      - ERP_URL=http://erpnext:8080
+      - ERP_REQUIRE_MATCHING_EMAIL=${ERP_REQUIRE_MATCHING_EMAIL:-true}
+      - GOVERNANCE_URL=http://governance-api:8080
+      - GOV_MCP_SECRET=${GOV_MCP_SECRET}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   # FR-11/12/17: approvals, audit, (token vault). Internal only.
   governance-api:
     <<: *restart
