@@ -186,6 +186,12 @@ Write action `erp_create_quotation` (D14): the assistant prepares a quotation, g
 - ERPNext settings used: price list `ERP_PRICE_LIST` (default `Standard Selling`), VAT account `ERP_VAT_ACCOUNT` (default `VAT 14% - DPV`).
 - Follow a request: `docker exec company-ai-govdb psql -U governance -d governance -c "SELECT id, status, requester_email, summary, result->>'quotation' AS quotation, error FROM approval_requests ORDER BY created_at DESC LIMIT 10"`
 
+Governance dashboard (D15): `https://<host>:8445` (Tailscale only). **My pending actions** (confirm or reject what the assistant prepared) and **My connections** (connect ERPNext for approved actions).
+- Sign-in uses the LibreChat Google OAuth client. In Google Cloud → Credentials → that Web client, the Authorized redirect URIs must include `https://<host>:8445/auth/callback`.
+- Who may sign in: `ALLOWED_EMAIL_DOMAINS` in `.env` (and, while the consent screen is in Testing mode, only its test users).
+- `.env`: `DASHBOARD_URL`, `DASHBOARD_PORT` (3483), `DASHBOARD_SESSION_SECRET` (changing it signs everyone out), `ALLOWED_EMAIL_DOMAINS`.
+- Tailscale: `bash /opt/company-ai/tailscale-serve.sh` maps :8445 to the dashboard (already done on this server).
+
 ## 10. ERPNext
 
 ERPNext v16 runs as its own compose project `company-ai-erp` (`/opt/company-ai/erpnext.compose.yaml`), started by `deploy.sh`.
@@ -246,4 +252,5 @@ To be written in Week 3 (restic to off-server storage, tested restore).
 | 2026-12-02 | ERPNext seeded with the demo company; per-user roles verified |
 | 2026-12-02 | mcp-erpnext (read-only, ERPNext OAuth per user) |
 | 2026-12-02 | erp_create_quotation through approvals (D14) |
+| 2026-12-03 | Governance dashboard (D15): My pending actions, My connections, Google sign-in |
 | 2026-12-02 | Token vault in governance-api (D13): ERPNext connect with PKCE, AES-256-GCM, refresh, disconnect, offboarding |

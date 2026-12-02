@@ -149,7 +149,33 @@ services:
     container_name: company-ai-governance-api
     image: ghcr.io/moataznoaman2001/company-ai-governance-api:${IMAGE_TAG:-main}
     depends_on:
-      govdb:
+      # FR-16 governance dashboard: My pending actions, My connections. Tailscale only (:8445).
+  dashboard:
+    <<: *restart
+    container_name: company-ai-dashboard
+    image: ghcr.io/moataznoaman2001/company-ai-dashboard:${IMAGE_TAG:-main}
+    depends_on:
+      - governance-api
+    ports:
+      - "${BIND_IP:?set BIND_IP}:${DASHBOARD_PORT:-3483}:3000"
+    environment:
+      - DASHBOARD_URL=${DASHBOARD_URL}
+      - GOVERNANCE_URL=http://governance-api:8080
+      - GOV_DASHBOARD_SECRET=${GOV_DASHBOARD_SECRET}
+      # Same Google OAuth client as LibreChat; add DASHBOARD_URL/auth/callback to its redirect URIs.
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - SESSION_SECRET=${DASHBOARD_SESSION_SECRET}
+      - ALLOWED_EMAIL_DOMAINS=${ALLOWED_EMAIL_DOMAINS:-gmail.com}
+      - LIBRECHAT_URL=${DOMAIN_CLIENT}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  govdb:
         condition: service_healthy
     environment:
       - PORT=8080

@@ -91,6 +91,29 @@ describe('erpnext/create_quotation risk (pricing policy)', () => {
     // The freshness version is computed by governance-api from the payload, not taken from the caller.
     const row = await db.query<{ target_version: string }>('SELECT target_version FROM approval_requests WHERE id = $1', [body.id]);
     expect(row.rows[0].target_version).toBe('tier=Gold;CP-50=10000.00');
+    // What the confirm page shows is computed by governance-api from the payload.
+    expect(body.after).toEqual({
+      kind: 'quotation', customer: 'Nile Co', tier: 'Gold', validTill: '2026-12-31', currency: 'EGP', vatRate: 14,
+      lines: [{ itemCode: 'CP-50', itemName: 'CP-50', qty: 3, listPrice: 10_000, discountPercent: 7, rate: 9300, net: 27_900 }],
+      net: 27_900, vat: 3906, total: 31_806,
+    });
+  });
+
+  it('ignores a misleading "after" from the caller', async () => {
+    const res = await call('POST', '/v1/approvals', {
+      as: 'mcp',
+      body: {
+        connector: 'erpnext', action: 'create_quotation', target: { system: 'erpnext' }, summary: 's',
+        payload: { customer: 'Nile Co', customerName: 'Nile Co', company: 'Delta Pumps', tier: 'Gold', validTill: '2026-12-31', lines: [line('CP-50', 3, 10_000, 7)] },
+        after: { total: 1 },
+      },
+    });
+    expect(res.body.after.total).toBe(31_806);
+  });
+
+  it('/v1/me tells the dashboard who is an Admin', async () => {
+    expect((await call('GET', '/v1/me')).body).toEqual({ email: ALICE, isAdmin: false });
+    expect((await call('GET', '/v1/me', { as: 'mcp' })).status).toBe(403);
   });
 
   it('refuses a discount above the allowance (Sales Director) with the reason', async () => {

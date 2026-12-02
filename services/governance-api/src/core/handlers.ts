@@ -63,6 +63,11 @@ export interface ActionHandler {
    * can fix the cause (connect an account) and confirm again.
    */
   ready?(row: ApprovalRow): Promise<void>;
+  /**
+   * What the user sees on the confirm page, computed by governance-api from the validated payload (stored as
+   * after_state). The caller's own `after` is used only when a handler has no preview.
+   */
+  preview?(payload: unknown): Record<string, unknown>;
   /** Perform the action as the requester. Returns a small, non-secret result (ids, links). */
   execute(row: ApprovalRow): Promise<Record<string, unknown>>;
 }

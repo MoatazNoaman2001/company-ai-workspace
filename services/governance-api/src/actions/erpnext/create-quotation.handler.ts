@@ -68,6 +68,16 @@ export class CreateQuotationHandler implements ActionHandler {
     return pricingVersion(p.tier, p.lines);
   }
 
+  preview(payload: unknown): Record<string, unknown> {
+    const p = payload as QuotationPayload;
+    const lines = p.lines.map((l) => {
+      const rate = Math.round(l.listPrice * (1 - l.discountPercent / 100) * 100) / 100;
+      return { itemCode: l.itemCode, itemName: l.itemName, qty: l.qty, listPrice: l.listPrice, discountPercent: l.discountPercent,
+        rate, net: Math.round(l.qty * rate * 100) / 100 };
+    });
+    return { kind: 'quotation', customer: p.customerName, tier: p.tier, validTill: p.validTill, currency: 'EGP', vatRate: VAT_RATE, lines, ...totals(p.lines) };
+  }
+
   async ready(row: ApprovalRow): Promise<void> {
     await this.vault.getAccessToken(row.requester_email, 'erpnext');
   }

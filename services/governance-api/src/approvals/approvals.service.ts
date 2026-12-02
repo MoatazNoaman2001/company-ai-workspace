@@ -73,6 +73,7 @@ export class ApprovalsService {
       );
     }
     const version = handler.versionFromPayload?.(parsed.data) ?? input.target.version ?? null;
+    const after = handler.preview ? handler.preview(parsed.data) : input.after;
     const now = this.cfg.now();
     const expires = new Date(now.getTime() + this.cfg.ttlHours * 3600_000);
     return this.db.tx(async (q) => {
@@ -84,7 +85,7 @@ export class ApprovalsService {
          RETURNING *`,
         [now, expires, risk, input.connector, input.action, input.requesterEmail, input.target.system,
           input.target.type ?? null, input.target.id ?? null, version, input.summary,
-          JSON.stringify(parsed.data), json(input.before), json(input.after)],
+          JSON.stringify(parsed.data), json(input.before), json(after)],
       );
       const row = rows[0];
       await recordAudit(q, {

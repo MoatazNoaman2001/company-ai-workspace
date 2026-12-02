@@ -120,6 +120,17 @@ An approved action runs later (minutes or hours after the chat), in governance-a
 - The quotation is created with the confirmed lines (price list rate, discount, rate), VAT 14% on net (`ERP_VAT_ACCOUNT`), rounded totals off. The result has the quotation name, totals, a link, and `matchesConfirmed` (ERPNext's total equals what the user confirmed).
 - Known limit: if ERPNext creates the quotation but the response is lost, the request is marked `failed` although the draft exists. It is a draft, nothing is submitted, so the user can find and delete it.
 
+### D15. Governance dashboard (FR-16): Next.js, server-only access to governance-api
+`services/dashboard`, Next.js 16 (App Router), at `DASHBOARD_URL` (Tailscale :8445). User area: **My pending actions** (FR-11) and **My connections** (FR-17). Admin area and My usage come later.
+- **Clean module layout:** `src/app` holds only thin route files. Features live in `src/modules/<feature>`: `approvals` and `connections`, each with `api.ts` (server-only queries), `actions.ts` (server actions) and `ui/`. Shared infrastructure lives in `modules/config`, `modules/auth` and `modules/governance`. Generic pieces live in `src/shared`.
+- **Sign-in:** Google OIDC with `openid-client`: authorization code + PKCE + state + nonce, ID token verified. It uses the same Google OAuth client as LibreChat, which needs the extra redirect URI `DASHBOARD_URL/auth/callback`. Only verified emails in `ALLOWED_EMAIL_DOMAINS` may sign in (FR-01, same list as LibreChat). Entra is added when it exists.
+- **Session:** an encrypted, authenticated cookie (JWE `dir`/A256GCM, key from `DASHBOARD_SESSION_SECRET`), `__Host-`, HttpOnly, Secure, SameSite=Lax, 8 hours, with no server-side session store. Each sealed value carries its purpose, so a login cookie cannot be used as a session.
+- **Server-side checks (FR-16 AC):** `proxy.ts` only sends signed-out browsers to `/login`. Every page and server action decrypts the cookie again on the server (`requireUser`). Admin status comes from governance-api `GET /v1/me` (`ADMIN_EMAILS`), the single source of truth.
+- **The browser never talks to governance-api.** `modules/governance/client.ts` (server-only) adds the dashboard's service secret and `X-Actor-Email`. governance-api decides what the user may see and do: requests are listed with `requester=me` even for Admins, and only the requester can confirm.
+- **What you confirm is what runs.** The confirm page shows `after`, which governance-api computes from the validated payload (handler `preview()`), never the connector's own numbers.
+- **CSRF:** Next.js server actions only accept same-origin POSTs; sign-in and connect use `state` (plus PKCE). Return paths (`?next=`) must be same-site paths. Messages after a connect are fixed codes, never text from the URL.
+- **Container:** standalone build, read-only filesystem, non-root, all capabilities dropped, security headers (no framing, nosniff, `no-store`).
+
 ### D7. CI/CD
 GitHub Actions validates on every push and PR (compose config, YAML, shellcheck, no tracked secrets). On `main` it uploads `deploy/` and `scripts/` to `/opt/company-ai` over SSH with a dedicated deploy key and runs `deploy.sh`. Secrets are generated on the server (`bootstrap-env.sh`) and never pass through GitHub. Images are pinned: LibreChat `v0.8.8`, Admin Panel `1.0.0`, RAG API `v0.9.0`.
 
