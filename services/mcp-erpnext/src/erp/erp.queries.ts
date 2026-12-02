@@ -112,8 +112,16 @@ export async function listInvoices(
   const rows = await erp.list<InvoiceRow>('Sales Invoice', { fields: INVOICE_FIELDS, filters, orderBy: 'posting_date desc', limit: p.limit });
   if (!rows.length) return 'No invoices match, among the invoices you can see in ERPNext.';
   const outstanding = rows.reduce((s, r) => s + r.outstanding_amount, 0);
+  // Counts per status are computed here so the model does not have to count (it miscounts long lists).
+  const byStatus = new Map<string, { n: number; total: number; outstanding: number }>();
+  for (const r of rows) {
+    const s = byStatus.get(r.status) ?? { n: 0, total: 0, outstanding: 0 };
+    s.n += 1; s.total += r.grand_total; s.outstanding += r.outstanding_amount;
+    byStatus.set(r.status, s);
+  }
   return [
     `${rows.length} invoice(s)${rows.length === p.limit ? ` (first ${p.limit})` : ''}; outstanding on these: ${money(outstanding)} ${rows[0].currency}`,
+    `By status (exact counts, use these): ${[...byStatus].map(([st, s]) => `${st} ${s.n} (total ${money(s.total)}, outstanding ${money(s.outstanding)})`).join('; ')}`,
     ...rows.map((r) => `- ${r.name} | ${r.customer} | posted ${r.posting_date} | due ${r.due_date} | ${r.status} | total ${money(r.grand_total)} | outstanding ${money(r.outstanding_amount)}`),
   ].join('\n');
 }

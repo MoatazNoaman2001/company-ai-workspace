@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildListUrl, ErpClient, ErpError, likeContains } from './erp.client.js';
-import { customerBalance, lowStock, resolveCustomer } from './erp.queries.js';
+import { customerBalance, listInvoices, lowStock, resolveCustomer } from './erp.queries.js';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -108,5 +108,20 @@ describe('customerBalance', () => {
     const out = await customerBalance(erp, { customer: 'Nile', asOf: '2026-10-31' });
     expect(out).toContain('do not have permission to read Sales Invoices');
     expect(out).toContain('Exposure is incomplete');
+  });
+});
+
+describe('listInvoices', () => {
+  it('gives exact counts per status so the model does not have to count', async () => {
+    const { erp } = fakeErp({
+      'Sales Invoice': { data: [
+        { name: 'INV-1', customer: 'A', posting_date: '2026-10-01', due_date: '2026-11-01', grand_total: 100, outstanding_amount: 0, status: 'Paid', currency: 'EGP' },
+        { name: 'INV-2', customer: 'B', posting_date: '2026-09-01', due_date: '2026-10-01', grand_total: 200, outstanding_amount: 200, status: 'Overdue', currency: 'EGP' },
+        { name: 'INV-3', customer: 'C', posting_date: '2026-08-01', due_date: '2026-09-01', grand_total: 300, outstanding_amount: 150, status: 'Overdue', currency: 'EGP' },
+      ] },
+    });
+    const out = await listInvoices(erp, { unpaidOnly: false, limit: 30 });
+    expect(out).toContain('3 invoice(s); outstanding on these: 350.00 EGP');
+    expect(out).toContain('Paid 1 (total 100.00, outstanding 0.00); Overdue 2 (total 500.00, outstanding 350.00)');
   });
 });

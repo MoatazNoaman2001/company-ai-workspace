@@ -58,7 +58,7 @@ mcpServers:
       scope: 'https://www.googleapis.com/auth/drive.readonly'
       token_endpoint_auth_methods_supported: ['client_secret_post']
     timeout: 30000
-    serverInstructions: 'Use drive_search to find files, then drive_read_file to read them. Answer only from what you read and always cite the file name and link. If nothing relevant is found, say so.'
+    serverInstructions: 'Use drive_search to find files, then drive_read_file to read them. Answer only from what you read and always cite the file name and link. If nothing relevant is found, say so. Drive holds documents (policies, procedures, plans). CSV files in Drive are old exports, not live data: when the user asks about ERP or ERPNext data (orders, invoices, payments, balances, stock), use the ERPNext erp_* tools instead; if ERPNext is not connected, say so and only then offer the Drive export, labelled as an old copy.'
 
   # FR-09 / D12: ERPNext as the signed-in user. ERPNext itself is the OAuth server: the user signs in to
   # ERPNext once, LibreChat stores the token encrypted and sends it as Bearer, so ERPNext's own roles and
@@ -82,7 +82,7 @@ mcpServers:
       scope: 'all openid'
       token_endpoint_auth_methods_supported: ['client_secret_post']
     timeout: 30000
-    serverInstructions: 'ERPNext is the system of record for orders, invoices, balances and stock. Use the erp_* tools for those numbers and say they come from ERPNext. Amounts are EGP; order totals include 14% VAT. If a tool says the user lacks permission, tell them so; do not guess the numbers.'
+    serverInstructions: 'ERPNext is the live system of record for orders, invoices, payments, balances and stock. For those numbers always use the erp_* tools, never the CSV exports in Google Drive, and say they come from ERPNext. Copy counts and totals from the tool output instead of counting yourself. Amounts are EGP; order totals include 14% VAT. If a tool says the user lacks permission, tell them so; do not guess the numbers.'
 
 endpoints:
   # FR-03: custom providers list approved models explicitly (fetch: false), nothing else appears.
