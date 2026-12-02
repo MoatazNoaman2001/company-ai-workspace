@@ -121,7 +121,14 @@ An approved action runs later (minutes or hours after the chat), in governance-a
 - Known limit: if ERPNext creates the quotation but the response is lost, the request is marked `failed` although the draft exists. It is a draft, nothing is submitted, so the user can find and delete it.
 
 ### D15. Governance dashboard (FR-16): Next.js, server-only access to governance-api
-`services/dashboard`, Next.js 16 (App Router), at `DASHBOARD_URL` (Tailscale :8445). User area: **My pending actions** (FR-11) and **My connections** (FR-17). Admin area and My usage come later.
+`services/dashboard`, Next.js 16 (App Router), at `DASHBOARD_URL` (Tailscale :8445). User area: **My pending actions** (FR-11) and **My connections** (FR-17). My usage comes later.
+- **Admin area** (`/admin`), on a 404 for non-admins (`requireAdmin()` in the layout, every page and every server action, then `@AdminOnly` in governance-api):
+  - **Overview:** approvals by status over 30 days, tool calls per connector over 7 days, active users, vault connections.
+  - **All approvals:** an Admin can reject a pending request with a reason; only the requester can confirm.
+  - **Audit log:** filter by user, connector, kind and Cairo days; CSV export of up to 5,000 rows, with spreadsheet-formula cells neutralised by governance-api.
+  - **Connections:** revoke one user's connector (FR-13) or offboard a user (FR-14). Tokens are never shown.
+  - **Health:** governance-api checks the database, LibreChat, both MCP servers and ERPNext from inside the network, with generic failure reasons (no internal addresses).
+  - Spend per user and model (FR-04) arrives with the usage work.
 - **Clean module layout:** `src/app` holds only thin route files. Features live in `src/modules/<feature>`: `approvals` and `connections`, each with `api.ts` (server-only queries), `actions.ts` (server actions) and `ui/`. Shared infrastructure lives in `modules/config`, `modules/auth` and `modules/governance`. Generic pieces live in `src/shared`.
 - **Sign-in:** Google OIDC with `openid-client`: authorization code + PKCE + state + nonce, ID token verified. It uses the same Google OAuth client as LibreChat, which needs the extra redirect URI `DASHBOARD_URL/auth/callback`. Only verified emails in `ALLOWED_EMAIL_DOMAINS` may sign in (FR-01, same list as LibreChat). Entra is added when it exists.
 - **Session:** an encrypted, authenticated cookie (JWE `dir`/A256GCM, key from `DASHBOARD_SESSION_SECRET`), `__Host-`, HttpOnly, Secure, SameSite=Lax, 8 hours, with no server-side session store. Each sealed value carries its purpose, so a login cookie cannot be used as a session.

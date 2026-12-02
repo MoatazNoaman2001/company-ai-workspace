@@ -5,10 +5,13 @@ import { useActionState, useState } from 'react';
 import { Notice } from '@/shared/ui/Notice';
 import { decideAction, type DecisionState } from '../actions';
 
-/** Confirm / Reject. Rejecting needs a reason (FR-11). Buttons lock while the request runs. */
-export function DecisionForm({ id }: { id: string }) {
+/**
+ * Confirm / Reject. Rejecting needs a reason (FR-11). Buttons lock while the request runs.
+ * `canConfirm` is false for an Admin looking at someone else's request: Admins may reject, only the requester confirms.
+ */
+export function DecisionForm({ id, canConfirm = true }: { id: string; canConfirm?: boolean }) {
   const [state, action, busy] = useActionState<DecisionState, FormData>(decideAction, {});
-  const [rejecting, setRejecting] = useState(false);
+  const [rejecting, setRejecting] = useState(!canConfirm);
 
   return (
     <form action={action} className="decision">
@@ -29,7 +32,7 @@ export function DecisionForm({ id }: { id: string }) {
             <button type="submit" name="decision" value="reject" className="btn btn-danger" disabled={busy}>
               {busy ? 'Rejecting…' : 'Reject'}
             </button>
-            <button type="button" className="btn" onClick={() => setRejecting(false)} disabled={busy}>Back</button>
+            {canConfirm ? <button type="button" className="btn" onClick={() => setRejecting(false)} disabled={busy}>Back</button> : null}
           </div>
         </>
       ) : (

@@ -53,6 +53,25 @@ export class ConnectionsController {
     return { connector, connected: false, removed };
   }
 
+  /** FR-13 admin view: who has which account connected (never tokens). */
+  @Get('admin/connections')
+  @Callers('dashboard')
+  @AdminOnly()
+  async all() {
+    return { items: await this.vault.listAll() };
+  }
+
+  /** FR-13: an Admin revokes one connector for one user. */
+  @Delete('admin/users/:email/connections/:connector')
+  @Callers('dashboard')
+  @AdminOnly()
+  async revokeOne(@Param('email') email: string, @Param('connector') connector: string, @CurrentActor() actor: Actor) {
+    const user = email.trim().toLowerCase();
+    if (!EMAIL.test(user)) throw new HttpError(400, 'invalid_email', 'Invalid email.');
+    const removed = await this.vault.disconnect(user, checkConnector(connector), actor.email);
+    return { user, connector, removed };
+  }
+
   /** FR-14 offboarding: an Admin removes every stored credential of a user. */
   @Delete('admin/users/:email/connections')
   @Callers('dashboard')

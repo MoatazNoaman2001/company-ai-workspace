@@ -77,6 +77,17 @@ export class VaultService {
     return rows.map((r) => ({ connector: r.connector, externalUser: r.external_user, scopes: r.scopes, connectedAt: r.connected_at }));
   }
 
+  /** Admin view (FR-13): every stored connection, never the secrets. */
+  async listAll(): Promise<(ConnectionInfo & { user: string; refreshedAt: Date | null; accessExpiresAt: Date | null })[]> {
+    const { rows } = await this.db.query<CredentialRow>(
+      `SELECT user_email, connector, external_user, scopes, connected_at, refreshed_at, access_expires_at
+         FROM connector_credentials ORDER BY user_email, connector`);
+    return rows.map((r) => ({
+      user: r.user_email, connector: r.connector, externalUser: r.external_user, scopes: r.scopes,
+      connectedAt: r.connected_at, refreshedAt: r.refreshed_at, accessExpiresAt: r.access_expires_at,
+    }));
+  }
+
   /**
    * A valid access token for this user's account, refreshed if needed. For action handlers only.
    * The row is locked while refreshing, so two parallel actions cannot both spend the same refresh token.

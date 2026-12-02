@@ -9,9 +9,10 @@ import { CoreModule } from './core/core.module.js';
 import { VaultModule } from './vault/vault.module.js';
 import { ConnectionsModule } from './connections/connections.module.js';
 import { ActionsModule } from './actions/actions.module.js';
+import { AdminModule } from './admin/admin.module.js';
 
 @Module({
-  imports: [CoreModule, ApprovalsModule, AuditModule, VaultModule, ConnectionsModule, ActionsModule],
+  imports: [CoreModule, ApprovalsModule, AuditModule, VaultModule, ConnectionsModule, ActionsModule, AdminModule],
   controllers: [AppController],
   providers: [
     { provide: APP_GUARD, useClass: ServiceAuthGuard },

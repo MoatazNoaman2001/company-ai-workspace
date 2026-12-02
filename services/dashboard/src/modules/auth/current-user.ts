@@ -1,6 +1,6 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { env } from '../config/env';
 import { gov } from '../governance/client';
@@ -21,5 +21,15 @@ export const currentUser = cache(async (): Promise<User | null> => {
 export async function requireUser(returnTo = '/actions'): Promise<User> {
   const user = await currentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`);
+  return user;
+}
+
+/**
+ * Admin area (FR-16): the role is checked on the server for every page and action. Non-admins get a plain 404,
+ * so the admin area does not reveal that it exists. governance-api checks the role again on each call.
+ */
+export async function requireAdmin(returnTo = '/admin'): Promise<User> {
+  const user = await requireUser(returnTo);
+  if (!user.isAdmin) notFound();
   return user;
 }

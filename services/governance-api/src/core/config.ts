@@ -37,6 +37,10 @@ const schema = z.object({
   /** Quotations (erpnext/create_quotation): VAT account and selling price list in ERPNext. */
   ERP_VAT_ACCOUNT: z.string().default('VAT 14% - DPV'),
   ERP_PRICE_LIST: z.string().default('Standard Selling'),
+  /** Internal service URLs checked by the admin health page. */
+  MCP_GOOGLE_URL: z.string().url().default('http://mcp-google:8080'),
+  MCP_ERPNEXT_URL: z.string().url().default('http://mcp-erpnext:8080'),
+  LIBRECHAT_INTERNAL_URL: z.string().url().default('http://api:3080'),
   ERP_REQUIRE_MATCHING_EMAIL: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 });
 

@@ -191,6 +191,7 @@ Governance dashboard (D15): `https://<host>:8445` (Tailscale only). **My pending
 - Who may sign in: `ALLOWED_EMAIL_DOMAINS` in `.env` (and, while the consent screen is in Testing mode, only its test users).
 - `.env`: `DASHBOARD_URL`, `DASHBOARD_PORT` (3483), `DASHBOARD_SESSION_SECRET` (changing it signs everyone out), `ALLOWED_EMAIL_DOMAINS`.
 - Tailscale: `bash /opt/company-ai/tailscale-serve.sh` maps :8445 to the dashboard (already done on this server).
+- Admin area: `https://<host>:8445/admin` for emails in `ADMIN_EMAILS` (others get 404). Overview, all approvals (reject), audit log with CSV export, connections (revoke, offboard a user), live health of every service.
 
 ## 10. ERPNext
 
@@ -253,4 +254,5 @@ To be written in Week 3 (restic to off-server storage, tested restore).
 | 2026-12-02 | mcp-erpnext (read-only, ERPNext OAuth per user) |
 | 2026-12-02 | erp_create_quotation through approvals (D14) |
 | 2026-12-03 | Governance dashboard (D15): My pending actions, My connections, Google sign-in |
+| 2026-12-03 | Dashboard admin area: overview, approvals, audit log + CSV, connections, health |
 | 2026-12-02 | Token vault in governance-api (D13): ERPNext connect with PKCE, AES-256-GCM, refresh, disconnect, offboarding |

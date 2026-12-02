@@ -58,6 +58,11 @@ export default async function ActionPage({ params }: PageProps<'/actions/[id]'>)
           <p className="muted small">Confirming creates it in ERPNext as a <strong>Draft</strong>, under your own ERPNext account. Prices are checked again first.</p>
           <DecisionForm id={a.id} />
         </section>
+      ) : a.status === 'pending' && user.isAdmin ? (
+        <section>
+          <p className="muted small">As an Admin you can reject this request. Only {a.requester} can confirm it.</p>
+          <DecisionForm id={a.id} canConfirm={false} />
+        </section>
       ) : null}
     </>
   );

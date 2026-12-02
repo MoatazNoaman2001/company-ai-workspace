@@ -48,3 +48,39 @@ export interface Me {
   email: string;
   isAdmin: boolean;
 }
+
+export interface Overview {
+  approvals30d: Partial<Record<ApprovalStatus, number>>;
+  toolCalls7d: { connector: string; outcome: string; count: number; avgMs: number | null }[];
+  activeUsers7d: number;
+  vaultConnections: Record<string, number>;
+}
+
+export interface HealthReport {
+  checkedAt: string;
+  checks: { name: string; role: string; ok: boolean; ms: number; detail: string }[];
+}
+
+export interface AuditEvent {
+  id: string;
+  ts: string;
+  kind: string;
+  actor_email: string;
+  connector: string | null;
+  tool: string | null;
+  action: string | null;
+  outcome: string;
+  duration_ms: number | null;
+  request_id: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface AdminConnection {
+  user: string;
+  connector: string;
+  externalUser: string;
+  scopes: string | null;
+  connectedAt: string;
+  refreshedAt: string | null;
+  accessExpiresAt: string | null;
+}
