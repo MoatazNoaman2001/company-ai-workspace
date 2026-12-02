@@ -35,6 +35,12 @@ export interface RiskContext {
   targetId: string | null;
 }
 
+/** A risk level, optionally with the policy reason (shown to the user when the request is refused or escalated). */
+export interface RiskAssessment {
+  level: RiskLevel;
+  reason?: string;
+}
+
 /**
  * One write action a connector may request (e.g. erpnext/create_quotation).
  * The governance-api, not the connector, executes it, and only after a recorded approval (BRD rule 6).
@@ -44,9 +50,19 @@ export interface ActionHandler {
   action: string;
   payloadSchema: z.ZodType;
   /** Classify the request. Throw PolicyRefusal to refuse it outright (e.g. not the owner of the record). */
-  assessRisk(payload: unknown, ctx: RiskContext): Promise<RiskLevel>;
+  assessRisk(payload: unknown, ctx: RiskContext): Promise<RiskLevel | RiskAssessment>;
+  /**
+   * The version of the data the request was built on, computed by governance-api from the payload (not taken
+   * from the caller). When set, it replaces `target.version`.
+   */
+  versionFromPayload?(payload: unknown): string;
   /** Freshness check: the target's current version, compared with `target_version` at confirm time. */
   currentVersion?(row: ApprovalRow): Promise<string | null>;
+  /**
+   * Runs before an approval is recorded. Throw (e.g. 409 not_connected) to keep the request pending, so the user
+   * can fix the cause (connect an account) and confirm again.
+   */
+  ready?(row: ApprovalRow): Promise<void>;
   /** Perform the action as the requester. Returns a small, non-secret result (ids, links). */
   execute(row: ApprovalRow): Promise<Record<string, unknown>>;
 }

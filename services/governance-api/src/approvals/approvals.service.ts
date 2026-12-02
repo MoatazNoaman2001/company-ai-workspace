@@ -60,17 +60,19 @@ export class ApprovalsService {
         issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       });
     }
-    const risk = await handler.assessRisk(parsed.data, {
+    const assessed = await handler.assessRisk(parsed.data, {
       requesterEmail: input.requesterEmail,
       selfConfirmLimit: this.cfg.selfConfirmLimit,
       targetId: input.target.id ?? null,
     });
+    const { level: risk, reason } = typeof assessed === 'string' ? { level: assessed, reason: undefined } : assessed;
     if (risk !== 'low') {
       // MVP: only Low-risk actions exist (BRD FR-11). Medium/High need approvers, which arrive in Phase 2.
       throw new PolicyRefusal(
-        `This request is ${risk} risk and needs an approver. Approvals by managers arrive in Phase 2; only low-risk actions can be self-confirmed today.`,
+        `${reason ? `${reason} ` : ''}This request is ${risk} risk and needs an approver. Approvals by managers arrive in Phase 2; only low-risk actions can be self-confirmed today.`,
       );
     }
+    const version = handler.versionFromPayload?.(parsed.data) ?? input.target.version ?? null;
     const now = this.cfg.now();
     const expires = new Date(now.getTime() + this.cfg.ttlHours * 3600_000);
     return this.db.tx(async (q) => {
@@ -81,7 +83,7 @@ export class ApprovalsService {
          VALUES ($1,$2,'pending',$3,1,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          RETURNING *`,
         [now, expires, risk, input.connector, input.action, input.requesterEmail, input.target.system,
-          input.target.type ?? null, input.target.id ?? null, input.target.version ?? null, input.summary,
+          input.target.type ?? null, input.target.id ?? null, version, input.summary,
           JSON.stringify(parsed.data), json(input.before), json(input.after)],
       );
       const row = rows[0];
@@ -137,6 +139,9 @@ export class ApprovalsService {
     }
     const handler = this.handlers.get(row.connector, row.action);
     if (!handler) throw new HttpError(409, 'unknown_action', 'This action is no longer available.');
+
+    // Preconditions (e.g. the requester's account is connected): failing keeps the request pending.
+    if (decision === 'approve' && row.status === 'pending' && handler.ready) await handler.ready(row);
 
     // Freshness check before approving: never confirm a change to data that has moved on.
     if (decision === 'approve' && row.status === 'pending' && row.target_version && handler.currentVersion) {

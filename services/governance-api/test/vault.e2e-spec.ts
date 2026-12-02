@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,70 +6,13 @@ import { loadConfig, type Config } from '../src/core/config.js';
 import { migrate } from '../src/core/migrations.js';
 import { APP_CONFIG, CLOCK, DB, HTTP_FETCH } from '../src/core/tokens.js';
 import { VaultService } from '../src/vault/vault.service.js';
+import { FakeErp } from './fake-erp.js';
 import { createTestDb } from './pglite.js';
 
 const DASH = 'd'.repeat(40);
 const ALICE = 'alice@example.com';
 const BOB = 'bob@example.com';
 const ADMIN = 'admin@example.com';
-
-/** A fake ERPNext OAuth server: issues numbered tokens, checks PKCE, records revocations. */
-class FakeErp {
-  n = 0;
-  owner = new Map<string, string>(); // access token -> ERPNext user
-  refresh = new Map<string, string>(); // refresh token -> ERPNext user
-  challenges = new Map<string, string>(); // code -> code_challenge
-  revoked: string[] = [];
-  refreshCalls = 0;
-  failRefresh = false;
-  user = ALICE;
-
-  /** What the user's browser does after Allow: ERPNext issues a code for the challenge in the authorize URL. */
-  approve(authorizeUrl: string) {
-    const u = new URL(authorizeUrl);
-    const code = `code-${++this.n}`;
-    this.challenges.set(code, u.searchParams.get('code_challenge')!);
-    return { code, state: u.searchParams.get('state')! };
-  }
-
-  private issue(user: string) {
-    const at = `AT-${++this.n}-secret`;
-    const rt = `RT-${this.n}-secret`;
-    this.owner.set(at, user);
-    this.refresh.set(rt, user);
-    return { access_token: at, refresh_token: rt, expires_in: 3600, scope: 'all openid', token_type: 'Bearer' };
-  }
-
-  fetch = vi.fn(async (input: string, init?: RequestInit) => {
-    const url = new URL(input);
-    const form = new URLSearchParams(String(init?.body ?? ''));
-    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
-    if (url.pathname.endsWith('.get_token')) {
-      expect(form.get('client_id')).toBe('gov-client');
-      expect(form.get('client_secret')).toBe('gov-secret');
-      if (form.get('grant_type') === 'authorization_code') {
-        const challenge = this.challenges.get(form.get('code')!);
-        const verifier = form.get('code_verifier') ?? '';
-        if (!challenge || createHash('sha256').update(verifier).digest('base64url') !== challenge) return json({ error: 'invalid_grant' }, 400);
-        this.challenges.delete(form.get('code')!);
-        return json(this.issue(this.user));
-      }
-      this.refreshCalls += 1;
-      const user = this.refresh.get(form.get('refresh_token')!);
-      if (this.failRefresh || !user) return json({ error: 'invalid_grant' }, 400);
-      return json(this.issue(user));
-    }
-    if (url.pathname.endsWith('.revoke_token')) {
-      this.revoked.push(`${form.get('token_type_hint')}:${form.get('token')}`);
-      return json({});
-    }
-    if (url.pathname.endsWith('frappe.auth.get_logged_user')) {
-      const user = this.owner.get(String(new Headers(init?.headers).get('authorization')).replace('Bearer ', ''));
-      return user ? json({ message: user }) : json({}, 401);
-    }
-    return json({}, 404);
-  });
-}
 
 let erp: FakeErp;
 let clock: Date;

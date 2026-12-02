@@ -34,6 +34,9 @@ const schema = z.object({
   GOV_ERP_CLIENT_ID: z.string().optional(),
   GOV_ERP_CLIENT_SECRET: z.string().optional(),
   /** D12 identity rule: the ERPNext account must be the user's own email. `false` only on the demo server. */
+  /** Quotations (erpnext/create_quotation): VAT account and selling price list in ERPNext. */
+  ERP_VAT_ACCOUNT: z.string().default('VAT 14% - DPV'),
+  ERP_PRICE_LIST: z.string().default('Standard Selling'),
   ERP_REQUIRE_MATCHING_EMAIL: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 });
 

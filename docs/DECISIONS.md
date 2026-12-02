@@ -107,6 +107,18 @@ An approved action runs later (minutes or hours after the chat), in governance-a
 - Audit kind `connection`: connected, connect_refused, disconnected, connection_expired, connection_unreadable. Never tokens.
 - If `secrets/vault-keys` is lost, nothing leaks; stored connections become unreadable, are deleted on next use, and users connect again. Back the file up with the server backups (Week 3).
 
+### D14. First write action: `erpnext/create_quotation` (FR-11 self-confirm, end to end)
+`erp_create_quotation` in mcp-erpnext never writes. It reads as the user (customer, tier, items, list prices), applies the default discount, and asks governance-api to queue the request. The user confirms on the dashboard; governance-api then creates a **Draft** quotation in ERPNext with the user's vaulted token (D13), so ERPNext's own permissions apply again at write time.
+- **The pricing policy (SAL-POL-002) is code**, in governance-api `actions/erpnext/pricing.ts`. governance-api recomputes the totals from the payload lines and never trusts a total sent by the caller:
+  - **Low** risk (self-confirm): every line discount within the allowance (volume + tier, max 12%) and net ≤ `MVP_SELF_CONFIRM_LIMIT` (50,000 EGP, rule 7).
+  - **Medium:** a discount above the allowance (Sales Director) or net above 50,000 (department approver).
+  - **High:** net above 250,000 (Finance too).
+  - In the MVP, medium and high are refused with the policy reason (Phase 2 approvers). mcp-erpnext keeps a copy of the rules only to preview and to fill in the default discount.
+- **Freshness:** the version is `tier + list price per item`, computed by governance-api from the payload. At confirm time it is read again from ERPNext as the user. If a price or the customer's tier changed, the request becomes `stale` and nothing is created.
+- **Confirming without a vault connection** answers `not_connected` and the request **stays pending** (handler `ready()` hook), so the user connects and confirms again.
+- The quotation is created with the confirmed lines (price list rate, discount, rate), VAT 14% on net (`ERP_VAT_ACCOUNT`), rounded totals off. The result has the quotation name, totals, a link, and `matchesConfirmed` (ERPNext's total equals what the user confirmed).
+- Known limit: if ERPNext creates the quotation but the response is lost, the request is marked `failed` although the draft exists. It is a draft, nothing is submitted, so the user can find and delete it.
+
 ### D7. CI/CD
 GitHub Actions validates on every push and PR (compose config, YAML, shellcheck, no tracked secrets). On `main` it uploads `deploy/` and `scripts/` to `/opt/company-ai` over SSH with a dedicated deploy key and runs `deploy.sh`. Secrets are generated on the server (`bootstrap-env.sh`) and never pass through GitHub. Images are pinned: LibreChat `v0.8.8`, Admin Panel `1.0.0`, RAG API `v0.9.0`.
 

@@ -181,6 +181,11 @@ docker exec company-ai-govdb psql -U governance -d governance -c "SELECT user_em
 
 - Offboard a user (FR-14): admin `DELETE /v1/admin/users/<email>/connections` (from the dashboard). Removes and revokes every stored credential.
 
+Write action `erp_create_quotation` (D14): the assistant prepares a quotation, governance-api queues it, the user confirms on the dashboard (My pending actions), and governance-api creates a **Draft** quotation in ERPNext as that user.
+- Self-confirm only within the pricing policy: line discount ≤ volume + tier allowance (max 12%) and net ≤ `MVP_SELF_CONFIRM_LIMIT`. Anything else is refused with the reason (Phase 2 approvers).
+- ERPNext settings used: price list `ERP_PRICE_LIST` (default `Standard Selling`), VAT account `ERP_VAT_ACCOUNT` (default `VAT 14% - DPV`).
+- Follow a request: `docker exec company-ai-govdb psql -U governance -d governance -c "SELECT id, status, requester_email, summary, result->>'quotation' AS quotation, error FROM approval_requests ORDER BY created_at DESC LIMIT 10"`
+
 ## 10. ERPNext
 
 ERPNext v16 runs as its own compose project `company-ai-erp` (`/opt/company-ai/erpnext.compose.yaml`), started by `deploy.sh`.
@@ -240,4 +245,5 @@ To be written in Week 3 (restic to off-server storage, tested restore).
 | 2026-11-22 | ERPNext v16.53.0 deployed (internal only, :8446) |
 | 2026-12-02 | ERPNext seeded with the demo company; per-user roles verified |
 | 2026-12-02 | mcp-erpnext (read-only, ERPNext OAuth per user) |
+| 2026-12-02 | erp_create_quotation through approvals (D14) |
 | 2026-12-02 | Token vault in governance-api (D13): ERPNext connect with PKCE, AES-256-GCM, refresh, disconnect, offboarding |

@@ -6,6 +6,8 @@ import type { CallerContext } from '../common/caller/caller.guard.js';
 import { APP_CONFIG, type Config } from '../config/config.module.js';
 import { ErpError, type ErpClient } from '../erp/erp.client.js';
 import { ErpService } from '../erp/erp.module.js';
+import { prepareQuotation } from '../erp/quotation.js';
+import { GovernanceService } from '../governance/governance.service.js';
 import {
   customerBalance, getSalesOrder, listInvoices, listSalesOrders, lowStock, SALES_ORDER_STATUSES,
 } from '../erp/erp.queries.js';
@@ -14,13 +16,17 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD');
 const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
-/** Builds one MCP server per request (stateless), with read-only ERPNext tools bound to the caller's token. */
+/**
+ * Builds one MCP server per request (stateless), with ERPNext tools bound to the caller's token.
+ * Read tools answer directly; the write tool only queues a request in governance-api (BRD rule 6).
+ */
 @Injectable()
 export class McpService {
   constructor(
     @Inject(ErpService) private readonly erpService: ErpService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly cfg: Config,
+    @Inject(GovernanceService) private readonly governance: GovernanceService,
   ) {}
 
   buildServer(caller: CallerContext): McpServer {
@@ -121,6 +127,43 @@ export class McpService {
         annotations: READ_ONLY,
       },
       run('erp_list_invoices', (a) => ({ customer: Boolean(a.customer), unpaidOnly: a.unpaidOnly }), listInvoices),
+    );
+
+    const governance = this.governance;
+    server.registerTool(
+      'erp_create_quotation',
+      {
+        title: 'Prepare a quotation (needs your confirmation)',
+        description:
+          'Prepares a sales quotation for a customer and puts it in the user’s pending actions. NOTHING is created in ERPNext ' +
+          'until the user confirms it on the governance dashboard; then it is created as a Draft quotation under their own ERPNext account. ' +
+          'Prices come from the ERPNext price list. If no discount is given, each line gets the discount the pricing policy allows ' +
+          '(volume + customer tier, max 12%). Larger discounts, or net above the self-confirm limit, are refused with the policy reason. ' +
+          'Always show the user the lines, totals and the confirm link from the result.',
+        inputSchema: {
+          customer: z.string().min(2).max(140).describe('Customer name (or part of it)'),
+          items: z.array(z.object({
+            item: z.string().min(1).max(140).describe('Item code (e.g. CP-50) or item name'),
+            qty: z.number().positive().max(100000).describe('Quantity'),
+            discountPercent: z.number().min(0).max(100).optional().describe('Line discount %; omit to apply the policy allowance'),
+          })).min(1).max(20).describe('Quotation lines'),
+          validDays: z.number().int().min(1).max(90).default(30).describe('Days the quotation is valid'),
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+      },
+      run('erp_create_quotation', (a) => ({ customer: Boolean(a.customer), lines: a.items.length }), async (erpc, a) => {
+        const q = await prepareQuotation(erpc, a, new Date());
+        const pending = await governance.requestApproval(caller.userEmail, {
+          connector: 'erpnext', action: 'create_quotation', target: { system: 'erpnext', type: 'Quotation' },
+          summary: q.summary, payload: q.payload, after: { ...q.totals, lines: q.payload.lines, validTill: q.payload.validTill },
+        });
+        return [
+          'NOT created yet: this quotation is waiting for your confirmation.',
+          ...q.preview,
+          `Confirm or reject it here: ${pending.confirmUrl ?? '(dashboard: My pending actions)'} (expires ${pending.expiresAt}).`,
+          'After you confirm, it is created in ERPNext as a Draft quotation under your account. You need ERPNext connected in My connections on the dashboard.',
+        ].join('\n');
+      }),
     );
 
     return server;
