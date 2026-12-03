@@ -41,6 +41,10 @@ const schema = z.object({
   MCP_GOOGLE_URL: z.string().url().default('http://mcp-google:8080'),
   MCP_ERPNEXT_URL: z.string().url().default('http://mcp-erpnext:8080'),
   LIBRECHAT_INTERNAL_URL: z.string().url().default('http://api:3080'),
+  /** FR-04/FR-12: LibreChat's MongoDB, read for token usage and budgets (read only; never written). */
+  LIBRECHAT_MONGO_URI: z.string().default('mongodb://mongodb:27017/LibreChat'),
+  /** How often usage is copied from LibreChat (0 disables the timer). */
+  USAGE_SYNC_INTERVAL_MS: z.coerce.number().int().min(0).default(60_000),
   ERP_REQUIRE_MATCHING_EMAIL: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
 });
 

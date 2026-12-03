@@ -15,6 +15,7 @@ export default async function UserLayout({ children }: { children: ReactNode }) 
         <nav>
           <NavLink href="/actions">My pending actions</NavLink>
           <NavLink href="/connections">My connections</NavLink>
+          <NavLink href="/usage">My usage</NavLink>
           {user.isAdmin ? <NavLink href="/admin">Admin</NavLink> : null}
           {chat ? <a className="nav-link" href={chat}>Chat ↗</a> : null}
         </nav>

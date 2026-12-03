@@ -84,3 +84,21 @@ export interface AdminConnection {
   refreshedAt: string | null;
   accessExpiresAt: string | null;
 }
+
+export interface UsageTotals {
+  promptTokens: number;
+  completionTokens: number;
+  replies: number;
+  credits: number;
+  usd: number;
+}
+
+export interface UsageReport extends UsageTotals {
+  days: number;
+  since: string;
+  syncedAt: string | null;
+  byModel: (UsageTotals & { key: string })[];
+  byDay: (UsageTotals & { day: string })[];
+  byUser?: (UsageTotals & { key: string })[];
+  budget?: { credits: number; usd: number; refillUsd: number | null; nextRefill: string | null } | null;
+}

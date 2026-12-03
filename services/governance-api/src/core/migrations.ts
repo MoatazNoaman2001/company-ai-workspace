@@ -110,6 +110,38 @@ export const MIGRATIONS: { version: string; sql: string }[] = [
         CHECK (kind IN ('tool_call','approval','model_call','admin','connection'));
     `,
   },
+  {
+    version: '003_model_usage',
+    sql: `
+      -- FR-12 model calls / FR-04 spend: a copy of LibreChat's token transactions (one row per prompt or
+      -- completion charge). Append-only like the audit log. credits: 1,000,000 = 1 USD at list price.
+      CREATE TABLE model_usage (
+        source_id   text PRIMARY KEY,
+        ts          timestamptz NOT NULL,
+        user_email  text NOT NULL,
+        model       text NOT NULL,
+        token_type  text NOT NULL,
+        context     text,
+        tokens      bigint NOT NULL,
+        credits     numeric(18,4) NOT NULL
+      );
+      CREATE INDEX model_usage_ts_idx   ON model_usage (ts DESC);
+      CREATE INDEX model_usage_user_idx ON model_usage (user_email, ts DESC);
+      CREATE FUNCTION model_usage_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'model_usage is append-only';
+      END $$;
+      CREATE TRIGGER model_usage_no_change BEFORE UPDATE OR DELETE ON model_usage
+        FOR EACH ROW EXECUTE FUNCTION model_usage_append_only();
+
+      -- Where the copy has got to in the source (LibreChat transaction ids only grow).
+      CREATE TABLE usage_sync_state (
+        source     text PRIMARY KEY,
+        last_id    text NOT NULL,
+        synced_at  timestamptz NOT NULL
+      );
+    `,
+  },
 ];
 
 export async function migrate(db: Db): Promise<string[]> {

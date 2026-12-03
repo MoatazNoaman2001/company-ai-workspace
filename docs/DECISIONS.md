@@ -138,6 +138,15 @@ An approved action runs later (minutes or hours after the chat), in governance-a
 - **CSRF:** Next.js server actions only accept same-origin POSTs; sign-in and connect use `state` (plus PKCE). Return paths (`?next=`) must be same-site paths. Messages after a connect are fixed codes, never text from the URL.
 - **Container:** standalone build, read-only filesystem, non-root, all capabilities dropped, security headers (no framing, nosniff, `no-store`).
 
+### D16. Spend and usage (FR-04, FR-12 model calls): copied from LibreChat's own accounting
+LibreChat already prices every model call for its per-user budget: one `transactions` document per prompt or completion charge, with user, model, tokens and credits (1,000,000 credits = $1 at the model's list price). We read that instead of counting tokens a second time.
+- governance-api copies the charges into its own Postgres table `model_usage` every `USAGE_SYNC_INTERVAL_MS` (60 s) and before each read. The copy is incremental by Mongo `_id` and idempotent (`source_id` primary key, `ON CONFLICT DO NOTHING`). Like the audit log, the table is **append-only** (trigger). This table is the FR-12 record of model calls: user, model, tokens, cost.
+- Only `prompt` and `completion` charges are copied; refills are not spend. LibreChat is read with `find()` only. Its MongoDB runs `--noauth` on the internal network, so "read only" is enforced by code, not by a database user. A read-only Mongo user comes with Week 3 hardening.
+- If LibreChat's database is unreachable, the pages answer from the copy and show when it was last updated.
+- **My usage** (every user): replies, tokens, estimated cost, budget left with the refill amount and date (read live from LibreChat `balances`), cost per Cairo day, and a breakdown by model. **Admin → Spend:** the same for everyone, by user and by model. Both offer 7, 30 or 90 days.
+- **Honest numbers:** "estimated cost" is list price, which is what the budget counts. The demo runs on the Groq and Gemini free tiers, so the real bill is $0, and the pages say so.
+- Chart: one series (cost per day) in one hue, a slot for every day, hover and focus tooltips, and a table view of the same numbers.
+
 ### D7. CI/CD
 GitHub Actions validates on every push and PR (compose config, YAML, shellcheck, no tracked secrets). On `main` it uploads `deploy/` and `scripts/` to `/opt/company-ai` over SSH with a dedicated deploy key and runs `deploy.sh`. Secrets are generated on the server (`bootstrap-env.sh`) and never pass through GitHub. Images are pinned: LibreChat `v0.8.8`, Admin Panel `1.0.0`, RAG API `v0.9.0`.
 
