@@ -231,12 +231,12 @@ Some networks block Tailscale entirely (the client shows "logged out", control s
 
 ```powershell
 # 1. Tunnel (keep this window open)
-ssh -N -L 8443:<tailscale-ip>:8443 -L 8444:<tailscale-ip>:8444 root@<server-public-ip>
+ssh -N -L 8443:<tailscale-ip>:8443 -L 8444:<tailscale-ip>:8444 -L 8445:<tailscale-ip>:8445 -L 8446:<tailscale-ip>:8446 root@<server-public-ip>
 # 2. Separate browser profile that maps the tailnet name to the tunnel (no admin rights needed)
 & "C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe" --user-data-dir="$env:TEMP\brave-librechat" --host-resolver-rules="MAP <host>.<tailnet>.ts.net 127.0.0.1" https://<host>.<tailnet>.ts.net:8443
 ```
 
-The certificate stays valid and Google sign-in / connector OAuth work, because the browser still uses the real hostname.
+The certificate stays valid and Google sign-in / connector OAuth work, because the browser still uses the real hostname. Ports: 8443 chat, 8444 LibreChat admin panel, 8445 governance dashboard, 8446 ERPNext (its sign-in page opens when you click Connect).
 
 ## 12. Backup and restore
 
