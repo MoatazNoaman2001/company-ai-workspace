@@ -33,7 +33,7 @@ export function BudgetCard({ budget }: { budget: UsageReport['budget'] }) {
           <span className={cn('tabular text-2xl font-semibold', low && 'text-warning')}>{usd(budget.usd)}</span>
           <span className="text-muted-foreground tabular text-sm">{Math.round(left * 100)}% left</span>
         </div>
-        <Progress value={left * 100} className={cn('h-2', low && '[&>[data-slot=progress-indicator]]:bg-warning')} aria-label="Budget left" />
+        <Progress value={left * 100} className={cn('h-2 [&>[data-slot=progress-indicator]]:bg-[var(--chart-1)]', low && '[&>[data-slot=progress-indicator]]:bg-warning')} aria-label="Budget left" />
         <p className="text-muted-foreground text-xs">
           {low ? 'Running low: when it reaches zero the chat pauses until the refill.' : `${usd(Math.max(0, cap - budget.usd))} used of ${usd(cap)} this period.`}
         </p>

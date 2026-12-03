@@ -24,7 +24,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/audi
     <div className="space-y-6">
       <PageHeader
         title="Audit log"
-        description={<span className="inline-flex items-center gap-1.5"><LockKeyhole className="size-3.5" /> Every tool call, approval and connection, newest first (FR-12). Entries cannot be changed or deleted, not even by the system itself.</span>}
+        description={<><LockKeyhole className="mr-1.5 inline size-3.5 align-[-2px]" aria-hidden />Every tool call, approval and connection, newest first (FR-12). Entries cannot be changed or deleted, not even by the system itself.</>}
       />
       <AuditFilters f={f} />
       {/* A new filter shows the skeleton again: the key changes with the query. */}

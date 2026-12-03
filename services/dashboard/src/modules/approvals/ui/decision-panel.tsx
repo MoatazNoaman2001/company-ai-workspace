@@ -67,9 +67,9 @@ export function DecisionPanel({ id, total, expiresAt, canConfirm, requester }: {
         ) : null}
         {canConfirm ? (
           <ul className="text-muted-foreground space-y-1.5">
-            <li className="flex gap-2"><Check className="text-success mt-0.5 size-4 shrink-0" />Created in ERPNext as a <strong className="text-foreground font-medium">Draft</strong>, under your account</li>
-            <li className="flex gap-2"><Check className="text-success mt-0.5 size-4 shrink-0" />Prices and customer tier are checked again first</li>
-            <li className="flex gap-2"><Check className="text-success mt-0.5 size-4 shrink-0" />Nothing is sent to the customer</li>
+            <li className="flex gap-2"><Check className="text-success mt-0.5 size-4 shrink-0" /><span>Created in ERPNext as a <strong className="text-foreground font-medium">Draft</strong>, under your account</span></li>
+            <li className="flex gap-2"><Check className="text-success mt-0.5 size-4 shrink-0" /><span>Prices and customer tier are checked again first</span></li>
+            <li className="flex gap-2"><Check className="text-success mt-0.5 size-4 shrink-0" /><span>Nothing is sent to the customer</span></li>
           </ul>
         ) : (
           <p className="text-muted-foreground">As an Admin you can reject this request. Only {requester} can confirm it.</p>

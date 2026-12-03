@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/app/page-header';
 import { ChartSkeleton } from '@/components/app/skeletons';
 import { StatCard, StatGrid, StatGridSkeleton } from '@/components/app/stat-card';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getHealth, getOverview } from '@/modules/admin/api';
 import { AttentionList, attentionItems } from '@/modules/admin/ui/attention-list';
@@ -27,12 +27,10 @@ async function Overview({ admin }: { admin: string }) {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2"><AttentionList items={attentionItems(o, h)} /></div>
         <Card>
-          <CardHeader className="flex-row items-start justify-between space-y-0">
-            <div className="space-y-1.5">
-              <CardTitle className="text-base">Services</CardTitle>
-              <CardDescription>Checked {timeAgo(h.checkedAt)} from inside the network.</CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm"><Link href="/admin/health">Details <ArrowRight /></Link></Button>
+          <CardHeader>
+            <CardTitle className="text-base">Services</CardTitle>
+            <CardDescription>Checked {timeAgo(h.checkedAt)} from inside the network.</CardDescription>
+            <CardAction><Button asChild variant="ghost" size="sm"><Link href="/admin/health">Details <ArrowRight /></Link></Button></CardAction>
           </CardHeader>
           <CardContent><HealthList report={h} /></CardContent>
         </Card>

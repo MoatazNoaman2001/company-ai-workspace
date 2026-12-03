@@ -31,7 +31,7 @@ async function Checks({ admin }: { admin: string }) {
           const Icon = ICON[c.name] ?? Server;
           return (
             <Card key={c.name} className={cn(!c.ok && 'border-destructive/40')}>
-              <CardHeader className="flex-row items-start justify-between space-y-0">
+              <CardHeader className="flex flex-row items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className={cn('flex size-9 items-center justify-center rounded-lg', c.ok ? 'bg-muted' : 'bg-danger-soft text-destructive')}><Icon className="size-4" /></div>
                   <div>
