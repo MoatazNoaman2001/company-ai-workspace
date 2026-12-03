@@ -1,4 +1,5 @@
 import { ArrowLeftRight, ShieldCheck } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Suspense } from 'react';
 import { PageHeader } from '@/components/app/page-header';
 import { CardsSkeleton } from '@/components/app/skeletons';
@@ -12,11 +13,39 @@ import { ConnectionCard } from '@/modules/connections/ui/connection-card';
 
 export const metadata = { title: 'Connections' };
 
+const STEPS = [
+  { t: 'You connect once', d: 'You sign in to ERPNext yourself and allow access. We never see your password.' },
+  { t: 'It waits, encrypted', d: 'The sign-in is stored encrypted on the server. The assistant and its tools never get it.' },
+  { t: 'Used only after you confirm', d: 'When you confirm a request, it runs as you, with your ERPNext permissions, and is recorded in the audit log.' },
+  { t: 'Gone when you disconnect', d: 'Disconnecting deletes it here and revokes it in ERPNext at once.' },
+];
+
+function HowItWorks() {
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">How it works</CardTitle></CardHeader>
+      <CardContent>
+        <ol className="space-y-4">
+          {STEPS.map((s, i) => (
+            <li key={s.t} className="flex gap-3">
+              <span className="bg-muted text-muted-foreground tabular flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium">{i + 1}</span>
+              <div className="space-y-0.5 text-sm"><div className="font-medium">{s.t}</div><p className="text-muted-foreground">{s.d}</p></div>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}
+
 async function Cards({ email, next }: { email: string; next?: string }) {
   const items = await listConnections(email);
   return (
-    <div className="appear grid gap-4 md:grid-cols-2">
-      {items.map((c) => <ConnectionCard key={c.connector} c={c} next={next} userEmail={email} />)}
+    <div className="appear grid items-start gap-6 lg:grid-cols-3">
+      <div className="grid gap-4 lg:col-span-2">
+        {items.map((c) => <ConnectionCard key={c.connector} c={c} next={next} userEmail={email} />)}
+      </div>
+      <HowItWorks />
     </div>
   );
 }

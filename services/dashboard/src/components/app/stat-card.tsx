@@ -43,8 +43,8 @@ export function StatCardSkeleton() {
   );
 }
 
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+export function StatGrid({ children, cols = 4 }: { children: ReactNode; cols?: 2 | 4 }) {
+  return <div className={cols === 2 ? 'grid gap-3 sm:grid-cols-2' : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'}>{children}</div>;
 }
 
 export function StatGridSkeleton({ count = 4 }: { count?: number }) {

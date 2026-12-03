@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { PageHeader } from '@/components/app/page-header';
 import { ChartSkeleton } from '@/components/app/skeletons';
-import { StatCard, StatGrid, StatGridSkeleton } from '@/components/app/stat-card';
+import { StatCard, StatCardSkeleton, StatGrid } from '@/components/app/stat-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,8 +24,19 @@ async function Overview({ admin }: { admin: string }) {
   const vault = Object.values(o.vaultConnections).reduce((s, n) => s + n, 0);
   return (
     <div className="appear space-y-6">
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2"><AttentionList items={attentionItems(o, h)} /></div>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <AttentionList items={attentionItems(o, h)} />
+          <StatGrid cols={2}>
+            <StatCard label="Waiting for confirmation" icon={ClipboardList} tone={a.pending ? 'warning' : undefined} value={a.pending ?? 0}
+              hint={<Link className="hover:underline" href="/admin/approvals?status=pending">see the list</Link>} />
+            <StatCard label="Actions done (30 days)" icon={CircleCheck} tone="success" value={a.executed ?? 0}
+              hint={decided ? `${Math.round(((a.executed ?? 0) / decided) * 100)}% of decided · ${a.rejected ?? 0} rejected · ${a.failed ?? 0} failed` : 'none decided yet'} />
+            <StatCard label="Tool calls (7 days)" icon={Wrench} value={calls.toLocaleString('en-US')} hint={`${o.activeUsers7d} active ${o.activeUsers7d === 1 ? 'user' : 'users'}`} />
+            <StatCard label="Vault connections" icon={KeyRound} value={vault}
+              hint={<Link className="hover:underline" href="/admin/connections">{Object.entries(o.vaultConnections).map(([c, n]) => `${c}: ${n}`).join(' · ') || 'none yet'}</Link>} />
+          </StatGrid>
+        </div>
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Services</CardTitle>
@@ -35,15 +46,6 @@ async function Overview({ admin }: { admin: string }) {
           <CardContent><HealthList report={h} /></CardContent>
         </Card>
       </div>
-      <StatGrid>
-        <StatCard label="Waiting for confirmation" icon={ClipboardList} tone={a.pending ? 'warning' : undefined} value={a.pending ?? 0}
-          hint={<Link className="hover:underline" href="/admin/approvals?status=pending">see the list</Link>} />
-        <StatCard label="Actions done (30 days)" icon={CircleCheck} tone="success" value={a.executed ?? 0}
-          hint={decided ? `${Math.round(((a.executed ?? 0) / decided) * 100)}% of decided · ${a.rejected ?? 0} rejected · ${a.failed ?? 0} failed` : 'none decided yet'} />
-        <StatCard label="Tool calls (7 days)" icon={Wrench} value={calls.toLocaleString('en-US')} hint={`${o.activeUsers7d} active ${o.activeUsers7d === 1 ? 'user' : 'users'}`} />
-        <StatCard label="Vault connections" icon={KeyRound} value={vault}
-          hint={<Link className="hover:underline" href="/admin/connections">{Object.entries(o.vaultConnections).map(([c, n]) => `${c}: ${n}`).join(' · ') || 'none yet'}</Link>} />
-      </StatGrid>
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -83,11 +85,13 @@ async function Overview({ admin }: { admin: string }) {
 function OverviewSkeleton() {
   return (
     <div className="space-y-6" aria-busy>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2"><CardHeader className="space-y-2"><Skeleton className="h-5 w-36" /><Skeleton className="h-3 w-28" /></CardHeader><CardContent className="space-y-4">{Array.from({ length: 2 }, (_, i) => <div key={i} className="flex gap-3"><Skeleton className="size-8 rounded-lg" /><div className="flex-1 space-y-1.5"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-3/4" /></div></div>)}</CardContent></Card>
-        <Card><CardHeader className="space-y-2"><Skeleton className="h-5 w-24" /><Skeleton className="h-3 w-40" /></CardHeader><CardContent className="space-y-3">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-4 w-full" />)}</CardContent></Card>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <Card><CardHeader className="space-y-2"><Skeleton className="h-5 w-36" /><Skeleton className="h-3 w-28" /></CardHeader><CardContent className="flex gap-3"><Skeleton className="size-8 rounded-lg" /><div className="flex-1 space-y-1.5"><Skeleton className="h-4 w-1/2" /><Skeleton className="h-3 w-3/4" /></div></CardContent></Card>
+          <div className="grid gap-3 sm:grid-cols-2">{Array.from({ length: 4 }, (_, i) => <StatCardSkeleton key={i} />)}</div>
+        </div>
+        <Card><CardHeader className="space-y-2"><Skeleton className="h-5 w-24" /><Skeleton className="h-3 w-40" /></CardHeader><CardContent className="space-y-4">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-4 w-full" />)}</CardContent></Card>
       </div>
-      <StatGridSkeleton />
       <ChartSkeleton height={200} />
     </div>
   );

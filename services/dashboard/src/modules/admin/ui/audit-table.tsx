@@ -28,13 +28,13 @@ function Details({ e }: { e: AuditEvent }) {
   const entries = Object.entries(e.details ?? {}).filter(([, v]) => v !== null && v !== undefined && v !== '');
   return (
     <div className="grid gap-4 p-4 sm:grid-cols-[1fr_auto]">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-xs">
+      <dl className="grid min-w-0 grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5 text-xs">
         <dt className="text-muted-foreground">Time</dt><dd className="tabular">{new Date(e.ts).toISOString()}</dd>
         <dt className="text-muted-foreground">Event id</dt><dd className="tabular font-mono">{e.id}</dd>
         {entries.map(([k, v]) => (
           <Fragment key={k}>
             <dt className="text-muted-foreground">{k}</dt>
-            <dd className="font-mono break-all">{typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd>
+            <dd className="min-w-0 font-mono break-all whitespace-pre-wrap">{typeof v === 'object' ? JSON.stringify(v, null, 2) : String(v)}</dd>
           </Fragment>
         ))}
       </dl>
@@ -104,7 +104,7 @@ export function AuditTable({ events, limit }: { events: AuditEvent[]; limit: num
                 </TableRow>
                 {isOpen ? (
                   <TableRow className="bg-muted/20 hover:bg-muted/20">
-                    <TableCell colSpan={6} className="p-0"><Details e={e} /></TableCell>
+                    <TableCell colSpan={6} className="max-w-0 p-0 whitespace-normal"><Details e={e} /></TableCell>
                   </TableRow>
                 ) : null}
               </Fragment>

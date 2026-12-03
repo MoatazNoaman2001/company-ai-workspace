@@ -27,7 +27,7 @@ export function attentionItems(o: Overview, h: HealthReport): Item[] {
 
 export function AttentionList({ items }: { items: Item[] }) {
   return (
-    <Card className="h-full">
+    <Card>
       <CardHeader>
         <CardTitle className="text-base">Needs attention</CardTitle>
         <CardDescription>{items.length ? 'Most urgent first.' : 'Nothing needs you right now.'}</CardDescription>
