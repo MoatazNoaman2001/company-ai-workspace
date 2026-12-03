@@ -1,27 +1,34 @@
-import { z } from 'zod';
+import { Suspense } from 'react';
+import { PageHeader } from '@/components/app/page-header';
+import { TableSkeleton } from '@/components/app/skeletons';
 import { listAllApprovals } from '@/modules/admin/api';
-import { AdminApprovalsFilters, AdminApprovalsTable } from '@/modules/admin/ui/AdminApprovalsTable';
+import { RequestsTable } from '@/modules/approvals/ui/history-table';
 import { requireAdmin } from '@/modules/auth/current-user';
-import { PageHeader } from '@/shared/ui/PageHeader';
 
 export const metadata = { title: 'All approvals' };
 
-const query = z.object({
-  status: z.enum(['pending', 'approved', 'executing', 'executed', 'failed', 'rejected', 'expired', 'stale']).optional().catch(undefined),
-  requester: z.string().trim().max(200).optional().catch(undefined),
-});
+const TAB_FOR_STATUS: Record<string, string> = { pending: 'pending', executed: 'done', failed: 'failed', rejected: 'closed', expired: 'closed', stale: 'closed' };
+
+async function All({ admin, tab }: { admin: string; tab: string }) {
+  const items = await listAllApprovals(admin, {});
+  return (
+    <div className="appear space-y-2">
+      <RequestsTable items={items} showRequester initialTab={tab} emptyText="No requests yet." />
+      {items.length === 200 ? <p className="text-muted-foreground text-xs">Showing the newest 200 requests.</p> : null}
+    </div>
+  );
+}
 
 export default async function AdminApprovalsPage({ searchParams }: PageProps<'/admin/approvals'>) {
   const admin = await requireAdmin('/admin/approvals');
-  const raw = await searchParams;
-  const f = query.parse({ status: raw.status || undefined, requester: raw.requester || undefined });
-  const items = await listAllApprovals(admin.email, f);
+  const status = (await searchParams).status;
+  const tab = typeof status === 'string' ? TAB_FOR_STATUS[status] ?? 'all' : 'all';
   return (
-    <>
-      <PageHeader title="All approvals" intro="Every request the assistant prepared, for everyone. Open one to see its lines; pending requests can be rejected here." />
-      <AdminApprovalsFilters status={f.status} requester={f.requester} />
-      <AdminApprovalsTable items={items} />
-      {items.length === 200 ? <p className="muted small">Showing the newest 200. Narrow the filters to see older ones.</p> : null}
-    </>
+    <div className="space-y-8">
+      <PageHeader title="All approvals" description="Every change the assistant prepared, for everyone. Open one to see its lines and timeline; Admins can reject a waiting request." />
+      <Suspense fallback={<TableSkeleton rows={8} cols={5} />}>
+        <All admin={admin.email} tab={tab} />
+      </Suspense>
+    </div>
   );
 }

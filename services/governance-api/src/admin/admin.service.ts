@@ -28,7 +28,7 @@ export class AdminService {
     const now = this.now().getTime();
     const since30 = new Date(now - 30 * DAY);
     const since7 = new Date(now - 7 * DAY);
-    const [approvals, tools, users, connections] = await Promise.all([
+    const [approvals, tools, users, connections, daily, stuck] = await Promise.all([
       this.db.query<{ status: string; n: string }>(
         'SELECT status, count(*) AS n FROM approval_requests WHERE created_at >= $1 GROUP BY status', [since30]),
       this.db.query<{ connector: string; outcome: string; n: string; avg_ms: string | null }>(
@@ -37,12 +37,21 @@ export class AdminService {
       this.db.query<{ n: string }>(
         `SELECT count(DISTINCT actor_email) AS n FROM audit_events WHERE kind = 'tool_call' AND ts >= $1`, [since7]),
       this.db.query<{ connector: string; n: string }>('SELECT connector, count(*) AS n FROM connector_credentials GROUP BY connector'),
+      this.db.query<{ day: string; ok: string; failed: string }>(
+        `SELECT to_char(ts AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS day,
+                count(*) FILTER (WHERE outcome = 'ok') AS ok, count(*) FILTER (WHERE outcome <> 'ok') AS failed
+           FROM audit_events WHERE kind = 'tool_call' AND ts >= $1 GROUP BY 1 ORDER BY 1`, [since7]),
+      // Pending requests that will expire within 6 hours: someone should look at them now.
+      this.db.query<{ n: string }>(
+        `SELECT count(*) AS n FROM approval_requests WHERE status = 'pending' AND expires_at <= $1`, [new Date(now + 6 * 3600_000)]),
     ]);
     return {
       approvals30d: Object.fromEntries(approvals.rows.map((r) => [r.status, Number(r.n)])),
       toolCalls7d: tools.rows.map((r) => ({ connector: r.connector, outcome: r.outcome, count: Number(r.n), avgMs: r.avg_ms === null ? null : Number(r.avg_ms) })),
       activeUsers7d: Number(users.rows[0]?.n ?? 0),
       vaultConnections: Object.fromEntries(connections.rows.map((r) => [r.connector, Number(r.n)])),
+      toolCallsByDay7d: daily.rows.map((r) => ({ day: r.day, ok: Number(r.ok), failed: Number(r.failed) })),
+      pendingExpiringSoon: Number(stuck.rows[0]?.n ?? 0),
     };
   }
 

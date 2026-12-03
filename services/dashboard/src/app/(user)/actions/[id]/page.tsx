@@ -1,20 +1,23 @@
-import Link from 'next/link';
+import { Hash } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import { PageHeader } from '@/components/app/page-header';
+import { StatusBadge } from '@/components/app/status-badge';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { getApproval } from '@/modules/approvals/api';
-import { actionLabel, STATUS } from '@/modules/approvals/status';
-import { DecisionForm } from '@/modules/approvals/ui/DecisionForm';
-import { QuotationTable } from '@/modules/approvals/ui/QuotationTable';
-import { ResultPanel } from '@/modules/approvals/ui/ResultPanel';
+import { isQuotation, totalOf } from '@/modules/approvals/quotation';
+import { actionLabel, RISK } from '@/modules/approvals/status';
+import { DecisionPanel } from '@/modules/approvals/ui/decision-panel';
+import { QuotationDocument } from '@/modules/approvals/ui/quotation-document';
+import { RequestTimeline } from '@/modules/approvals/ui/request-timeline';
+import { ResultCallout } from '@/modules/approvals/ui/result-callout';
 import { requireUser } from '@/modules/auth/current-user';
 import { GovernanceError } from '@/modules/governance/client';
-import type { Approval, QuotationPreview } from '@/modules/governance/types';
-import { dateTime, timeLeft } from '@/shared/format';
-import { Badge } from '@/shared/ui/Badge';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import type { Approval } from '@/modules/governance/types';
+import { money } from '@/lib/format';
 
-export const metadata = { title: 'Review action' };
-
-const isQuotation = (a: Approval['after']): a is QuotationPreview => (a as { kind?: unknown } | null)?.kind === 'quotation';
+export const metadata = { title: 'Review request' };
 
 export default async function ActionPage({ params }: PageProps<'/actions/[id]'>) {
   const { id } = await params;
@@ -28,42 +31,50 @@ export default async function ActionPage({ params }: PageProps<'/actions/[id]'>)
     throw err;
   }
   const mine = a.requester === user.email;
-  const s = STATUS[a.status];
+  const total = totalOf(a);
+  const risk = RISK[a.riskLevel];
+  const canDecide = a.status === 'pending' && (mine || user.isAdmin);
+
   return (
-    <>
-      <p className="crumb"><Link href="/actions">← My pending actions</Link></p>
-      <PageHeader title={a.summary} intro={actionLabel(a.connector, a.action)}>
-        <Badge tone={s.tone}>{s.label}</Badge>
-      </PageHeader>
+    <div className="appear space-y-6">
+      <PageHeader
+        eyebrow={actionLabel(a.connector, a.action)}
+        title={isQuotation(a.after) ? `Quotation for ${a.after.customer}` : a.summary}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <StatusBadge status={a.status} />
+            <Tooltip>
+              <TooltipTrigger asChild><Badge variant="outline" className="font-normal">{risk.label}</Badge></TooltipTrigger>
+              <TooltipContent className="max-w-64">{risk.explain}</TooltipContent>
+            </Tooltip>
+            {total !== null ? <span className="text-foreground tabular font-medium">{money(total)}</span> : null}
+          </span>
+        }
+      />
 
-      <dl className="meta">
-        <div><dt>Requested</dt><dd>{dateTime(a.createdAt)}{mine ? '' : ` by ${a.requester}`}</dd></div>
-        {a.status === 'pending' ? <div><dt>Expires</dt><dd>{dateTime(a.expiresAt)} ({timeLeft(a.expiresAt)})</dd></div> : null}
-        {a.decidedAt ? <div><dt>Decided</dt><dd>{dateTime(a.decidedAt)} by {a.decidedBy}</dd></div> : null}
-        <div><dt>Risk</dt><dd className="cap">{a.riskLevel}</dd></div>
-      </dl>
+      <ResultCallout a={a} />
 
-      {isQuotation(a.after) ? (
-        <section>
-          <h2>{a.after.customer} <span className="muted small">tier {a.after.tier ?? 'none'} · valid till {a.after.validTill}</span></h2>
-          <QuotationTable q={a.after} />
-        </section>
-      ) : a.after ? (
-        <section><h2>Change</h2><pre className="raw">{JSON.stringify(a.after, null, 2)}</pre></section>
-      ) : null}
-
-      <ResultPanel a={a} />
-      {a.status === 'pending' && mine ? (
-        <section>
-          <p className="muted small">Confirming creates it in ERPNext as a <strong>Draft</strong>, under your own ERPNext account. Prices are checked again first.</p>
-          <DecisionForm id={a.id} />
-        </section>
-      ) : a.status === 'pending' && user.isAdmin ? (
-        <section>
-          <p className="muted small">As an Admin you can reject this request. Only {a.requester} can confirm it.</p>
-          <DecisionForm id={a.id} canConfirm={false} />
-        </section>
-      ) : null}
-    </>
+      <div className="grid items-start gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          {isQuotation(a.after) ? (
+            <QuotationDocument q={a.after} requester={a.requester} createdAt={a.createdAt} />
+          ) : a.after ? (
+            <Card>
+              <CardHeader><CardTitle className="text-sm">Change</CardTitle></CardHeader>
+              <CardContent><pre className="bg-muted overflow-x-auto rounded-lg p-4 font-mono text-xs">{JSON.stringify(a.after, null, 2)}</pre></CardContent>
+            </Card>
+          ) : null}
+        </div>
+        <div className="space-y-6">
+          {canDecide ? (
+            <DecisionPanel id={a.id} total={total} expiresAt={a.expiresAt} canConfirm={mine} requester={a.requester} />
+          ) : null}
+          <RequestTimeline a={a} />
+          <p className="text-muted-foreground flex items-center gap-1.5 px-1 font-mono text-[11px]" title="Request id (for support and the audit log)">
+            <Hash className="size-3" aria-hidden /> {a.id}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

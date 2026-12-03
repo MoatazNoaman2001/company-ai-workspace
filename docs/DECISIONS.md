@@ -137,6 +137,10 @@ An approved action runs later (minutes or hours after the chat), in governance-a
 - **What you confirm is what runs.** The confirm page shows `after`, which governance-api computes from the validated payload (handler `preview()`), never the connector's own numbers.
 - **CSRF:** Next.js server actions only accept same-origin POSTs; sign-in and connect use `state` (plus PKCE). Return paths (`?next=`) must be same-site paths. Messages after a connect are fixed codes, never text from the URL.
 - **Container:** standalone build, read-only filesystem, non-root, all capabilities dropped, security headers (no framing, nosniff, `no-store`).
+- **UI (redesign 2026-12-03):** Tailwind CSS v4 and shadcn/ui (Radix primitives, added with the shadcn CLI), with a sidebar shell, breadcrumbs and light/dark mode.
+  - **Loading:** every page renders its header immediately and streams each data section through `<Suspense>`, with a skeleton of the same shape. Route-level `loading.tsx` skeletons cover navigation, and sidebar links show a spinner while their page loads.
+  - **Feedback:** filters and period changes keep the old content visible during the transition. Actions confirm through dialogs and report through toasts.
+  - Dependencies are installed with npm `before=` in `.npmrc`, so every package version is at least two weeks old.
 
 ### D16. Spend and usage (FR-04, FR-12 model calls): copied from LibreChat's own accounting
 LibreChat already prices every model call for its per-user budget: one `transactions` document per prompt or completion charge, with user, model, tokens and credits (1,000,000 credits = $1 at the model's list price). We read that instead of counting tokens a second time.

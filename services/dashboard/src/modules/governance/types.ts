@@ -8,7 +8,10 @@ export interface QuotationPreview {
   validTill: string;
   currency: string;
   vatRate: number;
-  lines: { itemCode: string; itemName: string; qty: number; listPrice: number; discountPercent: number; rate: number; net: number }[];
+  lines: { itemCode: string; itemName: string; qty: number; listPrice: number; discountPercent: number; policyMaxDiscount?: number; rate: number; net: number }[];
+  /** Before discounts; absent on requests made before it was added. */
+  listTotal?: number;
+  discountTotal?: number;
   net: number;
   vat: number;
   total: number;
@@ -54,6 +57,8 @@ export interface Overview {
   toolCalls7d: { connector: string; outcome: string; count: number; avgMs: number | null }[];
   activeUsers7d: number;
   vaultConnections: Record<string, number>;
+  toolCallsByDay7d: { day: string; ok: number; failed: number }[];
+  pendingExpiringSoon: number;
 }
 
 export interface HealthReport {

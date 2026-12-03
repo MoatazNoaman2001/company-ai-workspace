@@ -73,9 +73,14 @@ export class CreateQuotationHandler implements ActionHandler {
     const lines = p.lines.map((l) => {
       const rate = Math.round(l.listPrice * (1 - l.discountPercent / 100) * 100) / 100;
       return { itemCode: l.itemCode, itemName: l.itemName, qty: l.qty, listPrice: l.listPrice, discountPercent: l.discountPercent,
-        rate, net: Math.round(l.qty * rate * 100) / 100 };
+        policyMaxDiscount: allowedDiscount(l.qty, p.tier), rate, net: Math.round(l.qty * rate * 100) / 100 };
     });
-    return { kind: 'quotation', customer: p.customerName, tier: p.tier, validTill: p.validTill, currency: 'EGP', vatRate: VAT_RATE, lines, ...totals(p.lines) };
+    const listTotal = Math.round(p.lines.reduce((s, l) => s + l.qty * l.listPrice, 0) * 100) / 100;
+    const t = totals(p.lines);
+    return {
+      kind: 'quotation', customer: p.customerName, tier: p.tier, validTill: p.validTill, currency: 'EGP', vatRate: VAT_RATE, lines,
+      listTotal, discountTotal: Math.round((listTotal - t.net) * 100) / 100, ...t,
+    };
   }
 
   async ready(row: ApprovalRow): Promise<void> {

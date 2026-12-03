@@ -94,8 +94,8 @@ describe('erpnext/create_quotation risk (pricing policy)', () => {
     // What the confirm page shows is computed by governance-api from the payload.
     expect(body.after).toEqual({
       kind: 'quotation', customer: 'Nile Co', tier: 'Gold', validTill: '2026-12-31', currency: 'EGP', vatRate: 14,
-      lines: [{ itemCode: 'CP-50', itemName: 'CP-50', qty: 3, listPrice: 10_000, discountPercent: 7, rate: 9300, net: 27_900 }],
-      net: 27_900, vat: 3906, total: 31_806,
+      lines: [{ itemCode: 'CP-50', itemName: 'CP-50', qty: 3, listPrice: 10_000, discountPercent: 7, policyMaxDiscount: 7, rate: 9300, net: 27_900 }],
+      listTotal: 30_000, discountTotal: 2100, net: 27_900, vat: 3906, total: 31_806,
     });
   });
 

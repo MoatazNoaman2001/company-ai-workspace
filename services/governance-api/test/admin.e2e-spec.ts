@@ -93,6 +93,8 @@ describe('overview', () => {
     expect(body.toolCalls7d).toContainEqual({ connector: 'erpnext', outcome: 'ok', count: 2, avgMs: 200 });
     expect(body.activeUsers7d).toBe(1);
     expect(body.vaultConnections).toEqual({ erpnext: 1 });
+    expect(body.toolCallsByDay7d).toEqual([{ day: '2026-12-03', ok: 2, failed: 0 }]);
+    expect(body.pendingExpiringSoon).toBe(0);
   });
 });
 

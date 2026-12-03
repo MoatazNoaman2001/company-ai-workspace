@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compact, usd } from '@/shared/format';
+import { compact, usd } from '@/lib/format';
 import { parsePeriod, periodDays } from './period';
 
 describe('usage period', () => {

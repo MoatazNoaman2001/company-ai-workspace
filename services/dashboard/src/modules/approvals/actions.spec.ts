@@ -21,7 +21,8 @@ beforeEach(() => {
 describe('decideAction', () => {
   it('confirms as the signed-in user', async () => {
     const { decideAction } = await import('./actions');
-    expect(await decideAction({}, form({ id: ID, decision: 'approve' }))).toEqual({});
+    decide.mockResolvedValueOnce({ status: 'executed', result: { quotation: 'SAL-QTN-2026-00003' } });
+    expect(await decideAction({}, form({ id: ID, decision: 'approve' }))).toEqual({ ok: true, status: 'executed', created: 'SAL-QTN-2026-00003' });
     expect(decide).toHaveBeenCalledWith('a@gmail.com', ID, 'approve', undefined);
   });
   it('needs a reason to reject', async () => {

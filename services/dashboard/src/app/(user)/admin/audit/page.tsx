@@ -1,24 +1,36 @@
-import { parseAuditFilter } from '@/modules/admin/audit-filter';
+import { LockKeyhole } from 'lucide-react';
+import { Suspense } from 'react';
+import { PageHeader } from '@/components/app/page-header';
+import { TableSkeleton } from '@/components/app/skeletons';
+import { parseAuditFilter, type AuditFilter } from '@/modules/admin/audit-filter';
 import { listAuditEvents } from '@/modules/admin/api';
-import { AuditFilters } from '@/modules/admin/ui/AuditFilters';
-import { AuditTable } from '@/modules/admin/ui/AuditTable';
+import { AuditFilters } from '@/modules/admin/ui/audit-filters';
+import { AuditTable } from '@/modules/admin/ui/audit-table';
 import { requireAdmin } from '@/modules/auth/current-user';
-import { PageHeader } from '@/shared/ui/PageHeader';
 
 export const metadata = { title: 'Audit log' };
 
-const LIMIT = 200;
+const LIMIT = 500;
+
+async function Events({ admin, f }: { admin: string; f: AuditFilter }) {
+  const events = await listAuditEvents(admin, f, LIMIT);
+  return <div className="appear"><AuditTable events={events} limit={LIMIT} /></div>;
+}
 
 export default async function AuditPage({ searchParams }: PageProps<'/admin/audit'>) {
   const admin = await requireAdmin('/admin/audit');
   const f = parseAuditFilter(await searchParams);
-  const events = await listAuditEvents(admin.email, f, LIMIT);
   return (
-    <>
-      <PageHeader title="Audit log" intro="Every tool call, approval and connection, newest first (FR-12). Entries cannot be changed or deleted, not even by the system itself." />
+    <div className="space-y-6">
+      <PageHeader
+        title="Audit log"
+        description={<span className="inline-flex items-center gap-1.5"><LockKeyhole className="size-3.5" /> Every tool call, approval and connection, newest first (FR-12). Entries cannot be changed or deleted, not even by the system itself.</span>}
+      />
       <AuditFilters f={f} />
-      <AuditTable events={events} />
-      {events.length === LIMIT ? <p className="muted small">Showing the newest {LIMIT}. Narrow the filters, or export CSV (up to 5,000 rows).</p> : null}
-    </>
+      {/* A new filter shows the skeleton again: the key changes with the query. */}
+      <Suspense key={JSON.stringify(f)} fallback={<TableSkeleton rows={10} cols={5} />}>
+        <Events admin={admin.email} f={f} />
+      </Suspense>
+    </div>
   );
 }
